@@ -27,6 +27,7 @@ export const VOICE_ACTIONS = [
 
 class AyushVoicePackManager {
   constructor() {
+    this.volume = 1;
     this.audioCtx = null;
     this.currentSource = null;
     this.currentAudioEl = null;
@@ -167,6 +168,7 @@ class AyushVoicePackManager {
 
     return new Promise((resolve) => {
       const audio = new Audio();
+      audio.volume = this.volume;
       audio.preload = 'auto';
       audio.src = audioUrl;
 

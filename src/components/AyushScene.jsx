@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { Component, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import * as THREE from 'three';
@@ -6,6 +6,23 @@ import AyushModelManager from './AyushModelManager';
 import FloatingHearts from './FloatingHearts';
 import RoomEnvironment from './RoomEnvironment';
 import { LIGHTING_PRESETS } from '../utils/roomSettings';
+
+const PIXEL_RATIO = { low: 1, balanced: [1, 1.5], high: [1, 2] };
+
+class SceneErrorBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (this.state.failed) {
+      return <p className="scene-error" role="status">The 3D scene couldn’t load. You can still play mini-games and chat.</p>;
+    }
+    return this.props.children;
+  }
+}
 
 // Deterministic particle positions generated once
 const PARTICLE_COUNT = 20;
@@ -54,7 +71,7 @@ function FloatingParticles() {
  * Compact, Tasteful Cozy Studio Podium Mat
  * Proportionate to Ayush, resting cleanly directly under his sneakers.
  */
-function StudioStage() {
+function StudioStage({ showContactShadows }) {
   return (
     <group position={[0, -0.88, 0]}>
       {/* Soft circular pastel mat */}
@@ -69,14 +86,16 @@ function StudioStage() {
       </mesh>
 
       {/* Realistic soft ground shadow anchoring Ayush's soles */}
-      <ContactShadows 
-        position={[0, 0.005, 0]} 
-        opacity={0.65} 
-        scale={2.6} 
-        blur={1.5} 
-        far={1.6} 
-        color="#70485c" 
-      />
+      {showContactShadows && (
+        <ContactShadows
+          position={[0, 0.005, 0]}
+          opacity={0.65}
+          scale={2.6}
+          blur={1.5}
+          far={1.6}
+          color="#70485c"
+        />
+      )}
     </group>
   );
 }
@@ -122,6 +141,8 @@ export default function AyushScene({
   heartBurst = 0,
   talkingVolume = 0,
   floatingEffectsEnabled = true,
+  graphicsQuality = 'high',
+  reducedMotion = false,
   roomTheme = 'studio',
   lightingMode = 'day',
   equippedWardrobe = {},
@@ -168,9 +189,9 @@ export default function AyushScene({
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
     >
-      <Canvas
-        shadows
-        dpr={[1, 2]}
+      <SceneErrorBoundary><Canvas
+        shadows={graphicsQuality !== 'low'}
+        dpr={PIXEL_RATIO[graphicsQuality]}
         // Camera positioned for prominent full-body framing (83% viewport height) with headroom above hair
         camera={{ position: [0, 0.38, 3.24], fov: 44 }}
         gl={{ 
@@ -181,7 +202,7 @@ export default function AyushScene({
           toneMappingExposure: 1.15
         }}
       >
-        <FaceFocusedCameraController controlsRef={controlsRef} />
+        {!reducedMotion && <FaceFocusedCameraController controlsRef={controlsRef} />}
 
         {/* Dynamic Atmosphere & Lighting Preset */}
         <ambientLight intensity={preset.ambientIntensity} color={preset.ambientColor} />
@@ -213,9 +234,9 @@ export default function AyushScene({
         <RoomEnvironment themeId={roomTheme} lightingMode={lightingMode} />
 
         {/* 3D Studio Stage & Atmosphere */}
-        <StudioStage />
-        {floatingEffectsEnabled && <FloatingParticles />}
-        {floatingEffectsEnabled && <FloatingHearts burstTrigger={heartBurst} />}
+        <StudioStage showContactShadows={graphicsQuality !== 'low'} />
+        {floatingEffectsEnabled && !reducedMotion && <FloatingParticles />}
+        {floatingEffectsEnabled && !reducedMotion && <FloatingHearts burstTrigger={heartBurst} />}
 
         {/* Central Character (Custom Rigged GLB or Fallback Procedural Chibi) */}
         <AyushModelManager
@@ -236,7 +257,7 @@ export default function AyushScene({
           enablePan={false}
           enableZoom={false}
         />
-      </Canvas>
+      </Canvas></SceneErrorBoundary>
     </div>
   );
 }

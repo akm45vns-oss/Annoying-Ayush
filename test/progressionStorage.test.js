@@ -11,6 +11,7 @@ import {
   canClaimDailyReward,
   claimDailyReward,
   recordInteraction,
+  getMiniGameRewards,
   recordMiniGameCompleted,
   resetProgression
 } from '../src/utils/progressionStorage.js';
@@ -112,10 +113,15 @@ describe('Progression Storage & Free Companion System', () => {
 
   it('records mini game completion with rewards and achievement progress', () => {
     const initial = loadProgression();
+    initial.affection = 95;
+    const reward = getMiniGameRewards(100);
     const { updated, xpEarned } = recordMiniGameCompleted(initial, 100);
     assert.equal(updated.totalMiniGamesPlayed, 1);
     assert.equal(updated.achievements.first_game.unlocked, true);
-    assert.ok(xpEarned >= 35);
+    assert.equal(updated.achievements.high_affection.unlocked, true);
+    assert.equal(updated.affection, initial.affection + reward.affection);
+    assert.equal(xpEarned, 45);
+    assert.equal(updated.xp, reward.xp);
   });
 
   it('resets progression cleanly', () => {

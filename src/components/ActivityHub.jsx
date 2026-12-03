@@ -118,7 +118,7 @@ export default function ActivityHub({
             <div className="sheet-header">
               <div className="sheet-title-group">
                 <h2 className="sheet-title">Mini-Games & Fun 🎮</h2>
-                <p className="sheet-subtitle">Earn coins & affection by playing with {ayushName}!</p>
+                <p className="sheet-subtitle">Earn affection and XP by playing with {ayushName}!</p>
               </div>
               <button 
                 type="button" 
@@ -139,7 +139,7 @@ export default function ActivityHub({
                   <div className="activity-info">
                     <h4 className="activity-name">{act.title}</h4>
                     <p className="activity-desc">{act.desc}</p>
-                    <span className="activity-reward">🪙 {act.reward}</span>
+                    <span className="activity-reward">{act.reward}</span>
                   </div>
                   <button
                     type="button"

@@ -15,6 +15,7 @@
 
 class ClonedVoiceEngine {
   constructor() {
+    this.volume = 1;
     this.audioCtx = null;
     this.currentSource = null;
     this.analyser = null;
@@ -246,7 +247,7 @@ class ClonedVoiceEngine {
 
       const masterGain = ctx.createGain();
       // Enhanced master gain to ensure speech is comfortably audible on mobile phone speakers
-      masterGain.gain.setValueAtTime(1.35, ctx.currentTime);
+      masterGain.gain.setValueAtTime(1.35 * this.volume, ctx.currentTime);
 
       if (mode === 'funny') {
         // Funny Chipmunk Effect applied to the cloned voice
@@ -345,7 +346,7 @@ class ClonedVoiceEngine {
         } catch { }
       }
 
-      utterance.volume = 1.0;
+      utterance.volume = this.volume;
 
       if (mode === 'funny') {
         // Tuned for clear, loud chipmunk playback without clipping vocal formants
@@ -524,7 +525,7 @@ class ClonedVoiceEngine {
         }
       }
 
-      utterance.volume = 1.0;
+      utterance.volume = this.volume;
 
       if (mode === 'funny') {
         // Tuned for clear, loud chipmunk playback without clipping vocal formants

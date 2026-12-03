@@ -1,13 +1,14 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Volume2, Trophy, Sparkles } from 'lucide-react';
 import { soundManager } from '../../utils/audioEffects';
+import MiniGameRewards from './MiniGameRewards';
 
 const SOUND_LIBRARY = [
   { id: 'kiss', name: 'Sweet Kiss 💋', icon: '💋', play: () => soundManager.playKiss() },
   { id: 'boing', name: 'Funny Boing 🤪', icon: '🤾', play: () => soundManager.playBoing() },
   { id: 'laugh', name: 'Playful Giggle 🤣', icon: '😂', play: () => soundManager.playLaugh() },
   { id: 'fanfare', name: 'Victory Fanfare 🎺', icon: '🎺', play: () => soundManager.playFanfare() },
-  { id: 'purr', name: 'Cozy Purr 🐱', icon: '😻', play: () => soundManager.playPurr() },
+  { id: 'purr', name: 'Cozy Purr 🐱', icon: '😻', play: () => soundManager.playCuddleHum() },
   { id: 'boop', name: 'Nose Boop 👃', icon: '✨', play: () => soundManager.playBoop() },
   { id: 'pop', name: 'Bubble Pop 🫧', icon: '🎈', play: () => soundManager.playPop() }
 ];
@@ -27,32 +28,20 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
   const [selectedOption, setSelectedOption] = useState(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
-  const autoPlayTimeoutRef = useRef(null);
+  const nextRoundTimer = useRef(null);
 
   const totalRounds = 5;
   const currentSound = roundData.target;
   const options = roundData.options;
 
-  const startNextRound = useCallback(() => {
-    setIsAnswered(false);
-    setSelectedOption(null);
-    const nextData = getRandomRoundData();
-    setRoundData(nextData);
-
-    if (autoPlayTimeoutRef.current) clearTimeout(autoPlayTimeoutRef.current);
-    autoPlayTimeoutRef.current = setTimeout(() => {
-      nextData.target.play();
-    }, 400);
-  }, []);
-
   useEffect(() => {
-    autoPlayTimeoutRef.current = setTimeout(() => {
+    const timer = setTimeout(() => {
       currentSound.play();
     }, 400);
-    return () => {
-      if (autoPlayTimeoutRef.current) clearTimeout(autoPlayTimeoutRef.current);
-    };
-  }, [currentSound]);
+    return () => clearTimeout(timer);
+  }, [currentSound, round]);
+
+  useEffect(() => () => clearTimeout(nextRoundTimer.current), []);
 
   const handleReplay = () => {
     if (currentSound) {
@@ -66,19 +55,21 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
     setSelectedOption(opt.id);
 
     if (opt.id === currentSound.id) {
-      soundManager.playSparkle();
+      soundManager.playChime();
       setScore((s) => s + 20);
     } else {
       soundManager.playBoing();
     }
 
     // Advance to next round or end game
-    setTimeout(() => {
+    nextRoundTimer.current = setTimeout(() => {
       if (round >= totalRounds) {
         setIsGameOver(true);
       } else {
         setRound((r) => r + 1);
-        startNextRound();
+        setRoundData(getRandomRoundData());
+        setSelectedOption(null);
+        setIsAnswered(false);
       }
     }, 1200);
   };
@@ -117,7 +108,7 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
 
         {!isGameOver ? (
           <div className="sound-game-body">
-            <p className="arena-instruction">Listen carefully and identify the sound!</p>
+            <p className="sound-instruction">Listen carefully and identify the sound!</p>
 
             <div className="sound-play-card">
               <button 
@@ -146,7 +137,6 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
                     key={opt.id}
                     type="button"
                     className={`sound-option-card ${statusClass}`}
-                    onPointerDown={() => handleSelectOption(opt)}
                     onClick={() => handleSelectOption(opt)}
                     disabled={isAnswered}
                   >
@@ -162,10 +152,7 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
             <div className="summary-trophy">🎵</div>
             <h3 className="summary-title">Game Finished, {gfName}!</h3>
             <p className="summary-score">Final Score: <strong>{score}</strong> / 100 pts</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +{30 + Math.floor(score / 5)} XP</span>
-            </div>
+            <MiniGameRewards score={score} />
             <button 
               type="button" 
               className="claim-reward-btn"

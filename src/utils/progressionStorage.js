@@ -330,8 +330,12 @@ export function recordInteraction(current) {
 }
 
 /**
- * Records a completed mini game
+ * Returns the base reward for a completed mini-game.
  */
+export function getMiniGameRewards(score) {
+  return { affection: 5, xp: 35 + Math.floor(score / 10) };
+}
+
 export function recordMiniGameCompleted(current, score = 0) {
   const nextGames = (current.totalMiniGamesPlayed || 0) + 1;
   let achievements = { ...current.achievements };
@@ -351,17 +355,14 @@ export function recordMiniGameCompleted(current, score = 0) {
     };
   }
 
-  const xpReward = 35 + Math.floor(score / 10);
-
-  const updatedWithXp = addXpToProgression(current, xpReward).updated;
-  const updated = {
+  const reward = getMiniGameRewards(score);
+  const updatedWithXp = addXpToProgression(current, reward.xp).updated;
+  const updated = addAffectionToProgression({
     ...updatedWithXp,
-    affection: Math.min(100, updatedWithXp.affection + 5),
     totalMiniGamesPlayed: nextGames,
     achievements
-  };
-  saveProgression(updated);
-  return { updated, xpEarned: xpReward };
+  }, reward.affection);
+  return { updated, xpEarned: reward.xp };
 }
 
 /**

@@ -112,6 +112,11 @@ export function loadRomanticSettings() {
       } catch {}
     }
 
+    const volume = (key) => Number.isFinite(parsed[key])
+      ? Math.max(0, Math.min(1, parsed[key]))
+      : DEFAULT_SETTINGS[key];
+    const toggle = (key) => typeof parsed[key] === 'boolean' ? parsed[key] : DEFAULT_SETTINGS[key];
+
     return {
       gfName: typeof parsed.gfName === 'string' && parsed.gfName.trim() ? parsed.gfName.trim() : DEFAULT_SETTINGS.gfName,
       ayushName: typeof parsed.ayushName === 'string' && parsed.ayushName.trim() ? parsed.ayushName.trim() : DEFAULT_SETTINGS.ayushName,
@@ -122,6 +127,14 @@ export function loadRomanticSettings() {
       customModelUrl: sanitizedModelUrl,
       voiceMode: ['funny', 'device', 'cloned'].includes(parsed.voiceMode) ? parsed.voiceMode : DEFAULT_SETTINGS.voiceMode,
       recognitionLanguage: ['auto', 'hi-IN', 'en-IN', 'hinglish', 'bho-IN'].includes(parsed.recognitionLanguage) ? parsed.recognitionLanguage : DEFAULT_SETTINGS.recognitionLanguage,
+      masterVolume: volume('masterVolume'),
+      voiceVolume: volume('voiceVolume'),
+      sfxVolume: volume('sfxVolume'),
+      graphicsQuality: ['low', 'balanced', 'high'].includes(parsed.graphicsQuality) ? parsed.graphicsQuality : DEFAULT_SETTINGS.graphicsQuality,
+      reducedMotion: toggle('reducedMotion'),
+      hapticsEnabled: toggle('hapticsEnabled'),
+      captionsEnabled: toggle('captionsEnabled'),
+      tutorialCompleted: toggle('tutorialCompleted')
     };
   } catch {
     return { ...DEFAULT_SETTINGS };

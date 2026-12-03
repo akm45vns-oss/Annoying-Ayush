@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { X, Trophy, Timer, Sparkles } from 'lucide-react';
 import { soundManager } from '../../utils/audioEffects';
+import MiniGameRewards from './MiniGameRewards';
 
 const getRandomTarget = () => {
   const emojis = ['💖', '💋', '⭐', '🌸', '🧸', '🍬'];
@@ -99,7 +100,6 @@ export default function TapChallengeGame({ onFinish, onClose, gfName = 'Babe' })
               key={target.id}
               className="challenge-tap-target bounce-pop"
               style={{ left: `${target.x}%`, top: `${target.y}%` }}
-              onPointerDown={handleTapTarget}
               onClick={handleTapTarget}
               aria-label="Tap target"
             >
@@ -111,10 +111,7 @@ export default function TapChallengeGame({ onFinish, onClose, gfName = 'Babe' })
             <div className="summary-trophy">🏆</div>
             <h3 className="summary-title">Time's Up, {gfName}!</h3>
             <p className="summary-score">Final Score: <strong>{score}</strong> pts</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +{35 + Math.floor(score / 10)} XP</span>
-            </div>
+            <MiniGameRewards score={score} />
             <button 
               type="button" 
               className="claim-reward-btn"

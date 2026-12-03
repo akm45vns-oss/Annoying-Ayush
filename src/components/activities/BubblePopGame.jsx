@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Trophy, Timer, Sparkles } from 'lucide-react';
 import { soundManager } from '../../utils/audioEffects';
+import MiniGameRewards from './MiniGameRewards';
 
 export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
   const [bubbles, setBubbles] = useState([]);
@@ -27,14 +28,18 @@ export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
     // Bubble spawner
     spawnRef.current = setInterval(() => {
       const colors = ['#ff80ab', '#80d8ff', '#ffd180', '#b9f6ca', '#ea80fc'];
+      const now = Date.now();
+      const speed = 3 + Math.random() * 3;
       const newBubble = {
-        id: Math.random() + Date.now(),
+        id: Math.random() + now,
         x: Math.floor(10 + Math.random() * 80),
+        restPosition: Math.floor(10 + Math.random() * 65),
         color: colors[Math.floor(Math.random() * colors.length)],
         size: Math.floor(45 + Math.random() * 30),
-        speed: 3 + Math.random() * 3
+        speed,
+        expiresAt: now + speed * 1000
       };
-      setBubbles((prev) => [...prev.slice(-15), newBubble]);
+      setBubbles((prev) => [...prev.filter((bubble) => bubble.expiresAt > now), newBubble]);
     }, 600);
 
     return () => {
@@ -90,15 +95,16 @@ export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
                 type="button"
                 className="floating-bubble"
                 style={{
-                  left: `${b.x}%`,
+                  left: `min(${b.x}%, calc(100% - ${b.size}px))`,
+                  '--rest-position': `${b.restPosition}%`,
                   width: `${b.size}px`,
                   height: `${b.size}px`,
                   backgroundColor: b.color + '44',
                   borderColor: b.color,
                   animationDuration: `${b.speed}s`
                 }}
-                onPointerDown={() => handlePopBubble(b.id)}
                 onClick={() => handlePopBubble(b.id)}
+                onAnimationEnd={() => setBubbles((prev) => prev.filter((bubble) => bubble.id !== b.id))}
                 aria-label="Pop bubble"
               >
                 <div className="bubble-shine" />
@@ -110,10 +116,7 @@ export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
             <div className="summary-trophy">🫧</div>
             <h3 className="summary-title">{poppedCount} Bubbles Popped!</h3>
             <p className="summary-score">Awesome popping frenzy, {gfName}! 💖</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +{30 + poppedCount * 2} XP</span>
-            </div>
+            <MiniGameRewards score={poppedCount * 10} />
             <button 
               type="button" 
               className="claim-reward-btn"

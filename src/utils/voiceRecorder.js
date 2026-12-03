@@ -10,6 +10,7 @@
 
 class VoiceEngine {
   constructor() {
+    this.volume = 1;
     this.audioCtx = null;
     this.mediaRecorder = null;
     this.mediaStream = null;
@@ -218,7 +219,7 @@ class VoiceEngine {
 
     // Main Gain
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.95, ctx.currentTime);
+    masterGain.gain.setValueAtTime(0.95 * this.volume, ctx.currentTime);
 
     if (mode === 'funny') {
       // Talking Tom cartoon chipmunk voice effect:

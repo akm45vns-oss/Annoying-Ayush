@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { build } from 'vite';
 
 describe('PWA & Mobile Installability Verification', () => {
   it('manifest.webmanifest exists, is valid JSON, and meets PWA installability requirements', () => {
@@ -35,15 +36,30 @@ describe('PWA & Mobile Installability Verification', () => {
     assert.equal(manifest.display, 'standalone');
   });
 
-  it('Service worker (public/sw.js) exists and implements core lifecycle events', () => {
-    const swPath = path.resolve(process.cwd(), 'public/sw.js');
-    assert.ok(fs.existsSync(swPath), 'public/sw.js must exist');
+  it('Service worker template exists and implements core lifecycle events', () => {
+    const swPath = path.resolve(process.cwd(), 'src/service-worker.js');
+    assert.ok(fs.existsSync(swPath));
 
     const swSource = fs.readFileSync(swPath, 'utf8');
     assert.ok(swSource.includes("addEventListener('install'"), 'sw.js must handle install event');
     assert.ok(swSource.includes("addEventListener('activate'"), 'sw.js must handle activate event');
     assert.ok(swSource.includes("addEventListener('fetch'"), 'sw.js must handle fetch event');
     assert.ok(swSource.includes('/api/'), 'sw.js must bypass /api/ routes from cache');
+  });
+
+  it('precaches the production shell, generated assets, and character model on first install', async () => {
+    const result = await build({ logLevel: 'silent', build: { write: false } });
+    const worker = result.output.find((file) => file.fileName === 'sw.js');
+    assert.ok(worker);
+    const precache = JSON.parse(worker.source.match(/const PRECACHE_URLS = (\[[^\n]+\]);/)[1]);
+    assert.ok(precache.includes('/'));
+    assert.ok(precache.includes('/models/ayush.glb'));
+    const appAssets = result.output.filter((file) => file.fileName.startsWith('assets/'));
+    assert.ok(appAssets.some((file) => file.type === 'chunk'));
+    assert.ok(appAssets.some((file) => file.fileName.endsWith('.css')));
+    for (const file of appAssets) {
+      assert.ok(precache.includes(`/${file.fileName}`), `Missing offline asset: ${file.fileName}`);
+    }
   });
 
   it('index.html includes manifest link, apple-touch-icon, and mobile web app meta tags', () => {

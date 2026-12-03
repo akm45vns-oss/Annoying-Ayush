@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { soundManager } from '../../utils/audioEffects';
+import MiniGameRewards from './MiniGameRewards';
 
 const CARD_PAIRS = ['💖', '🧸', '🌸', '👑', '🍭', '🐱'];
 
@@ -14,6 +15,9 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
   const [matched, setMatched] = useState([]);
   const [moves, setMoves] = useState(0);
   const [isGameOver, setIsGameOver] = useState(false);
+  const revealTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(revealTimer.current), []);
 
   const handleCardClick = (index) => {
     if (flipped.length === 2 || flipped.includes(index) || matched.includes(index)) return;
@@ -26,20 +30,18 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
       setMoves((m) => m + 1);
       const [firstIdx, secondIdx] = newFlipped;
       if (cards[firstIdx].emoji === cards[secondIdx].emoji) {
-        soundManager.playSparkle();
-        setMatched((prev) => {
-          const updated = [...prev, firstIdx, secondIdx];
-          if (updated.length === cards.length) {
-            setTimeout(() => {
-              soundManager.playFanfare();
-              setIsGameOver(true);
-            }, 600);
-          }
-          return updated;
-        });
+        soundManager.playChime();
+        const updated = [...matched, firstIdx, secondIdx];
+        setMatched(updated);
+        if (updated.length === cards.length) {
+          revealTimer.current = setTimeout(() => {
+            soundManager.playFanfare();
+            setIsGameOver(true);
+          }, 600);
+        }
         setFlipped([]);
       } else {
-        setTimeout(() => {
+        revealTimer.current = setTimeout(() => {
           setFlipped([]);
         }, 900);
       }
@@ -83,7 +85,6 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
                   key={card.id}
                   type="button"
                   className={`memory-card ${isRevealed ? 'flipped' : ''} ${matched.includes(idx) ? 'matched' : ''}`}
-                  onPointerDown={() => handleCardClick(idx)}
                   onClick={() => handleCardClick(idx)}
                   aria-label={`Card ${idx + 1}`}
                 >
@@ -100,10 +101,7 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
             <div className="summary-trophy">🎉</div>
             <h3 className="summary-title">Matched in {moves} Moves!</h3>
             <p className="summary-score">Brilliant memory, {gfName}! Ayush is impressed. 💕</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +50 XP</span>
-            </div>
+            <MiniGameRewards score={100} />
             <button 
               type="button" 
               className="claim-reward-btn"

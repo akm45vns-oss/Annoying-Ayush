@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, Trophy, Sparkles, CheckCircle2, XCircle } from 'lucide-react';
 import { soundManager } from '../../utils/audioEffects';
+import MiniGameRewards from './MiniGameRewards';
 
 const getQuizQuestions = (gfName, ayushName) => {
   const rawPool = [
@@ -50,6 +51,9 @@ export default function QuickQuizGame({
   const [selectedOption, setSelectedOption] = useState(null);
   const [isAnswered, setIsAnswered] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
+  const nextQuestionTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(nextQuestionTimer.current), []);
 
   const currentQ = questions[currentIndex];
 
@@ -60,13 +64,13 @@ export default function QuickQuizGame({
 
     const isCorrect = optionIndex === currentQ.correct;
     if (isCorrect) {
-      soundManager.playSparkle();
+      soundManager.playChime();
       setScore((s) => s + 20);
     } else {
       soundManager.playBoing();
     }
 
-    setTimeout(() => {
+    nextQuestionTimer.current = setTimeout(() => {
       if (currentIndex + 1 >= questions.length) {
         setIsGameOver(true);
       } else {
@@ -129,7 +133,6 @@ export default function QuickQuizGame({
                     type="button"
                     className={`quiz-option-btn ${statusClass}`}
                     onClick={() => handleSelectAnswer(idx)}
-                    onPointerDown={(e) => { e.preventDefault(); handleSelectAnswer(idx); }}
                     disabled={isAnswered}
                   >
                     <span className="quiz-option-label">{String.fromCharCode(65 + idx)}.</span>
@@ -150,10 +153,7 @@ export default function QuickQuizGame({
             <div className="summary-trophy">🧠</div>
             <h3 className="summary-title">Quiz Completed, {gfName}!</h3>
             <p className="summary-score">Final Score: <strong>{score}</strong> / 100 pts</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +{35 + Math.floor(score / 5)} XP</span>
-            </div>
+            <MiniGameRewards score={score} />
             <button 
               type="button" 
               className="claim-reward-btn"

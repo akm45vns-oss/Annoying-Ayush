@@ -178,9 +178,13 @@ export default function App() {
   // Keep soundManager mute and volume state synced with settings
   useEffect(() => {
     soundManager.setMuted(!settings.soundEnabled);
-    soundManager.setMasterVolume(settings.masterVolume ?? 1.0);
-    soundManager.setSfxVolume(settings.sfxVolume ?? 1.0);
-  }, [settings.soundEnabled, settings.masterVolume, settings.sfxVolume]);
+    soundManager.setMasterVolume(settings.masterVolume);
+    soundManager.setSfxVolume(settings.sfxVolume);
+    const voiceVolume = settings.soundEnabled ? settings.masterVolume * settings.voiceVolume : 0;
+    voiceEngine.volume = voiceVolume;
+    clonedVoiceEngine.volume = voiceVolume;
+    ayushVoicePack.volume = voiceVolume;
+  }, [settings.soundEnabled, settings.masterVolume, settings.sfxVolume, settings.voiceVolume]);
 
   // Auto-dismiss initial greeting after 4.2 seconds
   useEffect(() => {
@@ -508,7 +512,7 @@ export default function App() {
         onAmplitude: (vol) => setTalkingVolume(vol),
         onEnded: () => setTalkingVolume(0)
       }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playBlush();
+        if (!played && settings.soundEnabled) soundManager.playShyChime();
       });
     } else if (actionId === 'cuddle') {
       if (settings.floatingEffectsEnabled) {
@@ -522,7 +526,7 @@ export default function App() {
         onAmplitude: (vol) => setTalkingVolume(vol),
         onEnded: () => setTalkingVolume(0)
       }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playPurr();
+        if (!played && settings.soundEnabled) soundManager.playCuddleHum();
       });
     } else if (actionId === 'laugh') {
       handleAnnoyanceTap();
@@ -548,7 +552,7 @@ export default function App() {
         onAmplitude: (vol) => setTalkingVolume(vol),
         onEnded: () => setTalkingVolume(0)
       }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playSparkle();
+        if (!played && settings.soundEnabled) soundManager.playChime();
       });
     } else if (actionId === 'boop') {
       showSpeech(getNextDialogue('teasing'), 2800);
@@ -793,7 +797,7 @@ export default function App() {
 
   const handleInstallApp = useCallback(() => {
     if (deferredPrompt) {
-      soundManager.playSparkle();
+      soundManager.playChime();
       deferredPrompt.prompt();
       deferredPrompt.userChoice.then((choice) => {
         if (choice && choice.outcome === 'accepted') {
@@ -812,7 +816,7 @@ export default function App() {
   }, [deferredPrompt, settings.gfName, settings.ayushName, showSpeech]);
 
   return (
-    <div className="game-app-wrapper">
+    <div className={`game-app-wrapper${settings.reducedMotion ? ' reduce-motion' : ''}`}>
       <main className="game-container">
         <Header 
           onOpenSettings={() => setIsSettingsOpen(true)}
@@ -855,6 +859,8 @@ export default function App() {
             heartBurst={heartBurst}
             talkingVolume={talkingVolume}
             floatingEffectsEnabled={settings.floatingEffectsEnabled}
+            graphicsQuality={settings.graphicsQuality}
+            reducedMotion={settings.reducedMotion}
             roomTheme={progression.room?.currentTheme || 'studio'}
             lightingMode={progression.room?.currentLighting || 'day'}
             equippedWardrobe={progression.wardrobe?.equipped || {}}

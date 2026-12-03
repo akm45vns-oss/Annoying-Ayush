@@ -31,7 +31,7 @@ export default function InstallModal({
 
   const handleNativeInstall = async () => {
     if (currentPrompt) {
-      soundManager.playSparkle();
+      soundManager.playChime();
       currentPrompt.prompt();
       try {
         const choice = await currentPrompt.userChoice;
@@ -49,12 +49,12 @@ export default function InstallModal({
   };
 
   const handleDownloadZip = () => {
-    soundManager.playSparkle();
+    soundManager.playChime();
     window.open('https://github.com/akm45vns-oss/Annoying-Ayush/archive/refs/heads/main.zip', '_blank');
   };
 
   const handleDownloadApk = () => {
-    soundManager.playSparkle();
+    soundManager.playChime();
     window.open('https://github.com/akm45vns-oss/Annoying-Ayush/releases/download/android-apk/Annoying-Ayush.apk', '_blank');
   };
 

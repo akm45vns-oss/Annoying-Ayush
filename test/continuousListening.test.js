@@ -185,6 +185,31 @@ describe('Talking Tom Continuous Listening & Audio Loop Prevention', () => {
     controller.destroy();
   });
 
+  it('resumes capture when a transcribed audio phrase is suppressed as a duplicate', async (t) => {
+    const controller = new TalkingTomController();
+    t.after(() => controller.destroy());
+    controller.isExplicitlyEnabled = true;
+    controller.state = LISTENING_STATES.CAPTURING;
+    controller.lastProcessedPhrase = 'I love you';
+    controller.lastProcessedTime = Date.now();
+    controller.speechSegmenter.stream = { active: true };
+    controller.speechSegmenter.isActive = true;
+    controller.transcriptionService.transcribe = async () => ({ ok: true, text: 'I love you' });
+    const emitted = t.mock.fn();
+    controller.onPhraseFinalized = emitted;
+    const listening = new Promise((resolve) => {
+      controller.addStateListener((state) => {
+        if (state === LISTENING_STATES.LISTENING) resolve();
+      });
+    });
+
+    await controller.handleAudioPhraseCaptured(new Blob());
+    assert.ok(controller.pendingRestartTimer);
+    await listening;
+    assert.equal(emitted.mock.callCount(), 0);
+    assert.equal(controller.speechSegmenter.isPaused, false);
+  });
+
   it('prevents audio feedback loops: suspends recognition while Ayush is speaking', () => {
     const controller = new TalkingTomController({ postSpeechCooldownMs: 50 });
     let emittedWhileSpeaking = 0;

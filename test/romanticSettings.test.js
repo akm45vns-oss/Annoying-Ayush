@@ -35,6 +35,21 @@ describe('Romantic Settings & Model URL Sanitization', () => {
     globalThis.localStorage = new LocalStorageMock();
   });
 
+  it('restores onboarding completion and audio and display preferences after reload', () => {
+    const preferences = {
+      tutorialCompleted: true,
+      masterVolume: 0,
+      voiceVolume: 0.45,
+      sfxVolume: 0.7,
+      graphicsQuality: 'balanced',
+      reducedMotion: true,
+      captionsEnabled: true,
+      hapticsEnabled: false
+    };
+    saveRomanticSettings({ ...DEFAULT_SETTINGS, ...preferences });
+    assert.deepEqual(loadRomanticSettings(), { ...DEFAULT_SETTINGS, ...preferences });
+  });
+
   it('provides the expected defaults: Shristy and 2025-07-21', () => {
     assert.equal(DEFAULT_SETTINGS.gfName, 'Shristy');
     assert.equal(DEFAULT_SETTINGS.ayushName, 'Ayush');

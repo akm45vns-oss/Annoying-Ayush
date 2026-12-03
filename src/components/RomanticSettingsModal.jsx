@@ -76,7 +76,7 @@ export default function RomanticSettingsModal({
         await ayushVoicePack.saveActionVoiceBlob(actionId, blob);
         setVoicePackRecordings((prev) => ({ ...prev, [actionId]: true }));
         setRecordingAction(null);
-        soundManager.playSparkle();
+        soundManager.playChime();
       };
 
       mr.start();
@@ -97,7 +97,7 @@ export default function RomanticSettingsModal({
     try {
       await ayushVoicePack.saveActionVoiceBlob(actionId, file);
       setVoicePackRecordings((prev) => ({ ...prev, [actionId]: true }));
-      soundManager.playSparkle();
+      soundManager.playChime();
     } catch (err) {
       console.warn('Audio upload failed:', err);
     }
@@ -704,7 +704,7 @@ export default function RomanticSettingsModal({
                       type="button"
                       className="action-pill-btn install-app-btn"
                       onClick={() => {
-                        soundManager.playSparkle();
+                        soundManager.playChime();
                         onInstallApp();
                       }}
                       title="Install Annoying Ayush to phone home screen"

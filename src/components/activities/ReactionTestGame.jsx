@@ -1,36 +1,34 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { soundManager } from '../../utils/audioEffects';
+import MiniGameRewards from './MiniGameRewards';
 
 export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' }) {
   const [state, setState] = useState('waiting'); // 'waiting' | 'ready' | 'tapped' | 'early'
   const [reactionTime, setReactionTime] = useState(null);
   const startTimeRef = useRef(0);
-  const timeoutRef = useRef(null);
 
   useEffect(() => {
+    if (state !== 'waiting') return;
     // Schedule random trigger between 1.5s and 4.0s
     const delay = 1500 + Math.random() * 2500;
-    timeoutRef.current = setTimeout(() => {
+    const timeout = setTimeout(() => {
       soundManager.playChime();
-      startTimeRef.current = Date.now();
+      startTimeRef.current = performance.now();
       setState('ready');
     }, delay);
 
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
+    return () => clearTimeout(timeout);
+  }, [state]);
 
   const handleClickArena = () => {
     if (state === 'waiting') {
       // Tapped too early
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
       soundManager.playBoing();
       setState('early');
     } else if (state === 'ready') {
-      const diff = Date.now() - startTimeRef.current;
-      soundManager.playSparkle();
+      const diff = Math.round(performance.now() - startTimeRef.current);
+      soundManager.playChime();
       setReactionTime(diff);
       setState('tapped');
     }
@@ -39,12 +37,6 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
   const handleRetry = () => {
     setState('waiting');
     setReactionTime(null);
-    const delay = 1500 + Math.random() * 2500;
-    timeoutRef.current = setTimeout(() => {
-      soundManager.playChime();
-      startTimeRef.current = Date.now();
-      setState('ready');
-    }, delay);
   };
 
   const handleClaim = () => {
@@ -72,27 +64,23 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
           </button>
         </div>
 
-        <div 
-          className={`reaction-arena ${state}`}
-          onPointerDown={handleClickArena}
-          onClick={handleClickArena}
-        >
-          {state === 'waiting' && (
-            <div className="reaction-prompt">
-              <span className="reaction-emoji">⏳</span>
-              <h3>Wait for Green...</h3>
-              <p>Don't tap yet!</p>
-            </div>
-          )}
-
-          {state === 'ready' && (
-            <div className="reaction-prompt">
-              <span className="reaction-emoji">💥</span>
-              <h3>TAP NOW!</h3>
-            </div>
-          )}
-
-          {state === 'early' && (
+        {state === 'waiting' || state === 'ready' ? (
+          <button type="button" className={`reaction-arena ${state}`} onClick={handleClickArena}>
+            {state === 'waiting' ? (
+              <span className="reaction-prompt">
+                <span className="reaction-emoji">⏳</span>
+                <strong>Wait for Green...</strong>
+                <span className="reaction-hint">Don't tap yet!</span>
+              </span>
+            ) : (
+              <span className="reaction-prompt">
+                <span className="reaction-emoji">💥</span>
+                <strong>TAP NOW!</strong>
+              </span>
+            )}
+          </button>
+        ) : state === 'early' ? (
+          <div className="reaction-arena early">
             <div className="reaction-prompt">
               <span className="reaction-emoji">⚠️</span>
               <h3>Too early!</h3>
@@ -100,24 +88,21 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
               <button 
                 type="button" 
                 className="retry-btn" 
-                onClick={(e) => { e.stopPropagation(); handleRetry(); }}
+                onClick={handleRetry}
               >
                 Try Again
               </button>
             </div>
-          )}
-
-          {state === 'tapped' && (
+          </div>
+        ) : (
+          <div className="reaction-arena tapped">
             <div className="game-summary-card">
               <div className="summary-trophy">⚡</div>
               <h3 className="summary-title">{reactionTime} ms!</h3>
               <p className="summary-score">
                 {reactionTime < 280 ? 'Lightning reflexes! ⚡' : 'Great timing! 💕'}
               </p>
-              <div className="summary-rewards">
-                <span>💖 +10% Affection</span>
-                <span>⭐ +40 XP</span>
-              </div>
+              <MiniGameRewards score={100} />
               <button 
                 type="button" 
                 className="claim-reward-btn"
@@ -127,8 +112,8 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
                 <span>Great Job! Continue</span>
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

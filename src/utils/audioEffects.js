@@ -2,6 +2,7 @@
 class SoundController {
   constructor() {
     this.ctx = null;
+    this.output = null;
     this.isMuted = false;
     this.masterVolume = 1.0;
     this.sfxVolume = 1.0;
@@ -11,7 +12,14 @@ class SoundController {
     if (!this.ctx && typeof window !== 'undefined') {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
-        this.ctx = new AudioCtx();
+        try {
+          this.ctx = new AudioCtx();
+        } catch {
+          return;
+        }
+        this.output = this.ctx.createGain();
+        this.updateOutputGain();
+        this.output.connect(this.ctx.destination);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -21,24 +29,28 @@ class SoundController {
 
   setMasterVolume(vol) {
     this.masterVolume = Math.max(0, Math.min(1, Number(vol) || 0));
+    this.updateOutputGain();
   }
 
   setSfxVolume(vol) {
     this.sfxVolume = Math.max(0, Math.min(1, Number(vol) || 0));
+    this.updateOutputGain();
   }
 
-  getEffectiveGain(base = 0.3) {
-    if (this.isMuted) return 0;
-    return base * this.masterVolume * this.sfxVolume;
+  updateOutputGain() {
+    if (this.output) {
+      this.output.gain.value = this.isMuted ? 0 : this.masterVolume * this.sfxVolume;
+    }
   }
 
   toggleMute() {
-    this.isMuted = !this.isMuted;
+    this.setMuted(!this.isMuted);
     return this.isMuted;
   }
 
   setMuted(muted) {
     this.isMuted = !!muted;
+    this.updateOutputGain();
   }
 
   playPop() {
@@ -59,7 +71,7 @@ class SoundController {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.output);
 
       osc.start(now);
       osc.stop(now + 0.13);
@@ -87,7 +99,7 @@ class SoundController {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.output);
 
       osc.start(now);
       osc.stop(now + 0.23);
@@ -115,7 +127,7 @@ class SoundController {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.output);
 
       osc.start(now);
       osc.stop(now + 0.15);
@@ -143,7 +155,7 @@ class SoundController {
         gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
 
         osc.start(start);
         osc.stop(start + 0.3);
@@ -171,7 +183,7 @@ class SoundController {
       gainSmack.gain.setValueAtTime(0.35, now);
       gainSmack.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
       oscSmack.connect(gainSmack);
-      gainSmack.connect(this.ctx.destination);
+      gainSmack.connect(this.output);
 
       oscSmack.start(now);
       oscSmack.stop(now + 0.1);
@@ -187,7 +199,7 @@ class SoundController {
         gain.gain.setValueAtTime(0.16, t);
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
         osc.start(t);
         osc.stop(t + 0.26);
       });
@@ -217,7 +229,7 @@ class SoundController {
         gain.gain.exponentialRampToValueAtTime(0.001, start + 0.065);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
 
         osc.start(start);
         osc.stop(start + 0.07);
@@ -256,7 +268,7 @@ class SoundController {
         gain.gain.exponentialRampToValueAtTime(0.001, start + 0.11);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
 
         osc.start(start);
         osc.stop(start + 0.12);
@@ -284,7 +296,7 @@ class SoundController {
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.output);
 
       osc.start(now);
       osc.stop(now + 0.27);
@@ -313,7 +325,7 @@ class SoundController {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
 
         osc.start(now);
         osc.stop(now + 0.65);
@@ -346,7 +358,7 @@ class SoundController {
         gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
 
         osc.start(start);
         osc.stop(start + 0.36);
@@ -376,7 +388,7 @@ class SoundController {
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
 
         osc.start(now);
         osc.stop(now + 0.9);
@@ -405,7 +417,7 @@ class SoundController {
         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
 
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(this.output);
 
         osc.start(t);
         osc.stop(t + 0.42);

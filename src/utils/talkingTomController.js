@@ -261,9 +261,6 @@ export class TalkingTomController {
       this.recognition.onerror = (event) => this.handleError(event);
       this.recognition.onend = () => this.handleEnd(this.sessionGeneration);
 
-      if (typeof document !== 'undefined') {
-        document.addEventListener('visibilitychange', this.handleVisibilityChange);
-      }
       return true;
     } catch (err) {
       console.warn('TalkingTomController init error:', err);
@@ -309,7 +306,8 @@ export class TalkingTomController {
     this.consecutiveSilenceCount = 0;
 
     // If already actively running, do not duplicate start
-    if (this.state === LISTENING_STATES.LISTENING || this.state === LISTENING_STATES.STARTING) {
+    if ([LISTENING_STATES.LISTENING, LISTENING_STATES.STARTING, LISTENING_STATES.CALIBRATING,
+      LISTENING_STATES.CAPTURING].includes(this.state)) {
       return true;
     }
 
@@ -320,6 +318,9 @@ export class TalkingTomController {
     this.sessionGeneration++;
     const currentGen = this.sessionGeneration;
     this.clearAllTimers();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
 
     if (this.hasSpeechRecognition()) {
       if (!this.initRecognition()) {
@@ -500,7 +501,8 @@ export class TalkingTomController {
   }
 
   async handleAudioPhraseCaptured(blob, _durationMs) {
-    if (!this.isExplicitlyEnabled || this.state === LISTENING_STATES.SPEAKING || this.state === LISTENING_STATES.PAUSED) {
+    if (!this.isExplicitlyEnabled ||
+        (this.state !== LISTENING_STATES.CAPTURING && this.state !== LISTENING_STATES.LISTENING)) {
       return;
     }
 
@@ -516,7 +518,7 @@ export class TalkingTomController {
         language: this.options.recognitionLanguage
       });
 
-      if (currentGen !== this.sessionGeneration || !this.isExplicitlyEnabled) {
+      if (currentGen !== this.sessionGeneration || this.state !== LISTENING_STATES.PROCESSING) {
         return;
       }
 
@@ -524,29 +526,26 @@ export class TalkingTomController {
         const cleanText = normalizeTranscript(sttResult.text);
         if (isValidSpeechTranscript(cleanText)) {
           this.processFinalPhrase(cleanText);
+          if (this.state === LISTENING_STATES.PROCESSING) {
+            this.scheduleRestart(0, 'no_phrase_playback');
+          }
           return;
         }
       }
 
       // 2. Fallback: If STT is unconfigured or unavailable, repeat the audio directly with pitch-shift!
-      const arrayBuffer = await blob.arrayBuffer();
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        const decoded = await ctx.decodeAudioData(arrayBuffer);
-        ctx.close().catch(() => {});
-
-        if (currentGen !== this.sessionGeneration || !this.isExplicitlyEnabled) return;
-
-        if (typeof this.onAudioRecorded === 'function') {
-          this.onAudioRecorded(decoded, blob);
-        }
+      const context = this.micSession.audioContext;
+      if (context && typeof this.onAudioRecorded === 'function') {
+        const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+        if (currentGen !== this.sessionGeneration || this.state !== LISTENING_STATES.PROCESSING) return;
+        this.onAudioRecorded(decoded, blob);
       }
     } catch (err) {
       console.warn('[TalkingTomController] handleAudioPhraseCaptured error:', err);
-      if (this.isExplicitlyEnabled) {
-        this.scheduleRestart(300, 'phrase_capture_error');
-      }
+    }
+
+    if (currentGen === this.sessionGeneration && this.state === LISTENING_STATES.PROCESSING) {
+      this.scheduleRestart(300, 'resume_after_audio_capture');
     }
   }
 
@@ -569,6 +568,7 @@ export class TalkingTomController {
     } else {
       // Audio finished playing
       logVoiceDiagnostic('speaking_finished', { cooldownMs });
+      if (this.state === LISTENING_STATES.PAUSED) return;
       if (!this.isExplicitlyEnabled) {
         this.setState(LISTENING_STATES.IDLE);
         return;
@@ -850,22 +850,14 @@ export class TalkingTomController {
     if (typeof document === 'undefined') return;
 
     if (document.hidden) {
-      if (this.isExplicitlyEnabled && (this.state === LISTENING_STATES.LISTENING || this.state === LISTENING_STATES.PROCESSING || this.state === LISTENING_STATES.STARTING)) {
+      if (this.isExplicitlyEnabled && this.state !== LISTENING_STATES.PAUSED &&
+          this.state !== LISTENING_STATES.IDLE && this.state !== LISTENING_STATES.ERROR) {
         this.wasListeningBeforeHidden = true;
-        this.clearAllTimers();
-        if (this.recognition) {
-          try {
-            this.recognition.abort();
-          } catch {}
-        }
-        this.setState(LISTENING_STATES.PAUSED, { reason: 'hidden' });
+        this.pauseListening();
       }
-    } else {
-      if (this.isExplicitlyEnabled && this.wasListeningBeforeHidden) {
-        this.wasListeningBeforeHidden = false;
-        this.sessionGeneration++;
-        this.attemptRecognitionStart(this.sessionGeneration);
-      }
+    } else if (this.wasListeningBeforeHidden) {
+      this.wasListeningBeforeHidden = false;
+      this.resumeListening();
     }
   }
 
