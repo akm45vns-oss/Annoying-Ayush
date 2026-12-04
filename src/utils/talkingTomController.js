@@ -12,10 +12,6 @@
  */
 
 import { MicrophoneSession } from '../features/voice/controllers/MicrophoneSession.js';
-import { SpeechSegmenter } from '../features/voice/controllers/SpeechSegmenter.js';
-import { TranscriptionService } from '../features/voice/controllers/TranscriptionService.js';
-import { normalizeTranscript, isValidSpeechTranscript } from '../features/voice/utils/normalizeTranscript.js';
-
 export const LISTENING_STATES = {
   OFF: 'off',
   IDLE: 'idle',
@@ -104,12 +100,12 @@ export class TalkingTomController {
     // Bounded restart rate tracker
     this.recentRestartTimes = [];
 
-    // Dedicated Persistent Microphone and VAD services (Spec §2 & §3)
-    this.micSession = new MicrophoneSession();
-    this.speechSegmenter = new SpeechSegmenter();
-    this.transcriptionService = new TranscriptionService();
+    this.micSession = null;
+    this.captureNode = null;
+    this.pauseReasons = new Set();
 
     // Callbacks & Event Listeners
+    this.onPlaybackInterrupted = null;
     this.onStateChange = null;
     this.onPhraseFinalized = null;
     this.onAudioRecorded = null;
@@ -118,45 +114,16 @@ export class TalkingTomController {
     this.onAudioLevel = null;
     this.stateListeners = new Set();
 
-    // Setup persistent VAD event bindings
-    this.setupPersistentVadListeners();
-
-    // Bind event handlers
     this.handleVisibilityChange = this.handleVisibilityChange.bind(this);
   }
 
-  setupPersistentVadListeners() {
-    this.micSession.onDisconnected = (_reason) => {
-      if (this.isExplicitlyEnabled) {
-        this.setState(LISTENING_STATES.RECOVERING, { message: 'Microphone disconnected. Tap to reconnect.' });
-      }
-    };
-
-    this.speechSegmenter.onSpeechStart = () => {
-      if (this.state === LISTENING_STATES.LISTENING) {
-        this.setState(LISTENING_STATES.CAPTURING, { message: 'Hearing your voice...' });
-      }
-    };
-
-    this.speechSegmenter.onAudioLevel = (rms, normalized) => {
-      if (typeof this.onAudioLevel === 'function') {
-        this.onAudioLevel(rms, normalized);
-      }
-    };
-
-    this.speechSegmenter.onCalibrationComplete = () => {
-      if (this.state === LISTENING_STATES.CALIBRATING && this.isExplicitlyEnabled) {
-        this.setState(LISTENING_STATES.LISTENING, { message: 'Ayush is listening!' });
-      }
-    };
-
-    this.speechSegmenter.onPhraseCaptured = (blob, durationMs) => {
-      this.handleAudioPhraseCaptured(blob, durationMs);
-    };
+  canRecordVoice() {
+    return typeof window !== 'undefined' && !!(window.AudioContext || window.webkitAudioContext) &&
+      !!window.AudioWorkletNode && typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
   }
 
   hasOptedIn() {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
+    if (typeof window === 'undefined') return false;
     try {
       return window.localStorage.getItem(OPT_IN_STORAGE_KEY) === 'true';
     } catch {
@@ -165,7 +132,7 @@ export class TalkingTomController {
   }
 
   setOptedIn(enabled) {
-    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(OPT_IN_STORAGE_KEY, enabled ? 'true' : 'false');
     } catch {}
@@ -190,10 +157,7 @@ export class TalkingTomController {
 
   isSupported() {
     if (typeof window === 'undefined') return false;
-    return !!(
-      this.hasSpeechRecognition() ||
-      (typeof navigator !== 'undefined' && navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function' && typeof window.MediaRecorder !== 'undefined')
-    );
+    return this.canRecordVoice() || this.hasSpeechRecognition();
   }
 
   /**
@@ -304,24 +268,15 @@ export class TalkingTomController {
       return false;
     }
 
+    if (this.pauseReasons.size || (typeof document !== 'undefined' && document.hidden)) return false;
+    if (this.isExplicitlyEnabled && ![LISTENING_STATES.IDLE, LISTENING_STATES.ERROR, LISTENING_STATES.RECOVERING].includes(this.state)) return true;
     this.isExplicitlyEnabled = true;
     this.setOptedIn(true);
     this.consecutiveSilenceCount = 0;
-
-    // If already actively running, do not duplicate start
-    if (this.state === LISTENING_STATES.LISTENING || this.state === LISTENING_STATES.STARTING) {
-      return true;
-    }
-
-    if (this.state === LISTENING_STATES.SPEAKING || this.state === LISTENING_STATES.PROCESSING) {
-      return true;
-    }
-
-    this.sessionGeneration++;
-    const currentGen = this.sessionGeneration;
+    const currentGen = ++this.sessionGeneration;
     this.clearAllTimers();
-
-    if (this.hasSpeechRecognition()) {
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    if (!this.canRecordVoice()) {
       if (!this.initRecognition()) {
         this.setState(LISTENING_STATES.ERROR, {
           error: 'init_failed',
@@ -333,7 +288,7 @@ export class TalkingTomController {
       return true;
     }
 
-    // Fallback: Audio VAD Listening on native Android WebView / Capacitor / mobile
+    // Prefer the original recording even when the browser also offers recognition.
     this.startAudioVadListening(currentGen);
     return true;
   }
@@ -341,13 +296,14 @@ export class TalkingTomController {
   /**
    * User explicitly stops listening (Idempotent)
    */
-  stopListening() {
+  stopListening(forget = true) {
     if (this.state === LISTENING_STATES.IDLE && !this.isExplicitlyEnabled) {
       return;
     }
     this.sessionGeneration++;
     this.isExplicitlyEnabled = false;
-    this.setOptedIn(false);
+    if (forget) this.setOptedIn(false);
+    this.pauseReasons.delete('manual');
     this.wasListeningBeforeHidden = false;
     this.wasListeningBeforeInterruption = false;
     this.clearAllTimers();
@@ -358,6 +314,7 @@ export class TalkingTomController {
       } catch {}
     }
     this.stopAudioVad();
+    this.onPlaybackInterrupted?.();
 
     this.currentInterimText = '';
     this.setState(LISTENING_STATES.IDLE);
@@ -366,7 +323,8 @@ export class TalkingTomController {
   /**
    * Temporarily pause listening (e.g. during manual action, tab switch, or AI Chat) (Idempotent)
    */
-  pauseListening() {
+  pauseListening(reason = 'manual') {
+    this.pauseReasons.add(reason);
     if (!this.isExplicitlyEnabled || this.state === LISTENING_STATES.PAUSED || this.state === LISTENING_STATES.IDLE) {
       return;
     }
@@ -380,6 +338,7 @@ export class TalkingTomController {
       } catch {}
     }
     this.stopAudioVad();
+    this.onPlaybackInterrupted?.();
 
     this.currentInterimText = '';
     this.setState(LISTENING_STATES.PAUSED);
@@ -388,13 +347,15 @@ export class TalkingTomController {
   /**
    * Resume listening after an interruption if it was previously enabled (Idempotent)
    */
-  resumeListening() {
+  resumeListening(reason = 'manual') {
+    this.pauseReasons.delete(reason);
+    if (this.pauseReasons.size || (typeof document !== 'undefined' && document.hidden)) return;
     if (!this.isExplicitlyEnabled || !this.wasListeningBeforeInterruption) return;
     this.wasListeningBeforeInterruption = false;
     this.sessionGeneration++;
     const currentGen = this.sessionGeneration;
     this.clearAllTimers();
-    if (this.hasSpeechRecognition()) {
+    if (!this.canRecordVoice()) {
       this.attemptRecognitionStart(currentGen);
     } else {
       this.startAudioVadListening(currentGen);
@@ -421,10 +382,9 @@ export class TalkingTomController {
       if (currentGen !== this.sessionGeneration) return;
       if (!this.isExplicitlyEnabled || this.state === LISTENING_STATES.SPEAKING) return;
 
-      if (this.speechSegmenter && this.speechSegmenter.stream && this.speechSegmenter.stream.active) {
-        this.speechSegmenter.reset();
-        this.speechSegmenter.resume();
-        this.setState(LISTENING_STATES.LISTENING, { message: 'Ayush is listening!' });
+      if (this.captureNode) {
+        this.captureNode.port.postMessage('listen');
+        this.setState(LISTENING_STATES.LISTENING);
       } else if (this.hasSpeechRecognition()) {
         if (this.isRecognitionActive) {
           this.setState(LISTENING_STATES.LISTENING);
@@ -441,112 +401,76 @@ export class TalkingTomController {
    * Stop active audio VAD and release microphone tracks
    */
   stopAudioVad() {
-    if (this.speechSegmenter) {
-      this.speechSegmenter.stop();
-    }
-    if (this.transcriptionService) {
-      this.transcriptionService.cancel();
+    if (this.captureNode) {
+      this.captureNode.port.onmessage = null;
+      this.captureNode.disconnect();
+      this.captureNode.port.close();
+      this.captureNode = null;
     }
     if (this.micSession) {
+      this.micSession.onDisconnected = null;
       this.micSession.stop().catch(() => {});
+      this.micSession = null;
     }
   }
 
-  /**
-   * Persistent Microphone & VAD Continuous Listening Engine (Spec §2, §3, §4):
-   * Acquires the microphone ONCE, continuously segments speech phrases with adaptive noise calibration,
-   * transcribes completed phrases, repeats via character TTS/audio with lip-sync,
-   * gates VAD during playback, and resumes on the SAME microphone stream!
-   */
   async startAudioVadListening(generation = this.sessionGeneration) {
-    if (generation !== this.sessionGeneration) return;
-    if (!this.isExplicitlyEnabled) return;
-    if (this.state === LISTENING_STATES.SPEAKING) return;
-
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this.setState(LISTENING_STATES.ERROR, {
-        error: 'unsupported',
-        message: 'Audio recording is not supported in this environment.'
-      });
-      return;
-    }
-
+    this.stopAudioVad();
+    const mic = new MicrophoneSession();
+    this.micSession = mic;
+    const current = () => generation === this.sessionGeneration && this.micSession === mic;
+    const interrupt = () => {
+      if (!current()) return;
+      this.sessionGeneration++;
+      this.clearAllTimers();
+      this.stopAudioVad();
+      this.onPlaybackInterrupted?.();
+      this.setState(LISTENING_STATES.RECOVERING, { message: 'Microphone interrupted. Tap to reconnect.' });
+    };
     try {
-      this.setState(LISTENING_STATES.STARTING, { message: 'Accessing microphone...' });
-      const stream = await this.micSession.start();
-
-      if (generation !== this.sessionGeneration || !this.isExplicitlyEnabled) {
-        await this.micSession.stop();
-        return;
-      }
-
-      this.speechSegmenter.attachStream(stream, this.micSession.analyser);
-      this.setState(LISTENING_STATES.CALIBRATING, { message: 'Calibrating microphone...' });
-      this.speechSegmenter.start();
+      this.setState(LISTENING_STATES.STARTING);
+      mic.onDisconnected = interrupt;
+      await mic.start();
+      if (!current()) return;
+      const ctx = mic.audioContext;
+      await ctx.audioWorklet.addModule('/voice/phrase-capture.js');
+      if (!current()) return;
+      if (ctx.state !== 'running') throw new Error('Tap to enable audio on this phone.');
+      const node = new AudioWorkletNode(ctx, 'phrase-capture', { outputChannelCount: [1] });
+      this.captureNode = node;
+      node.onprocessorerror = interrupt;
+      node.port.onmessage = ({ data }) => {
+        if (!current()) return;
+        if (data.type === 'ready' && this.state === LISTENING_STATES.CALIBRATING) this.setState(LISTENING_STATES.LISTENING);
+        if (![LISTENING_STATES.LISTENING, LISTENING_STATES.CAPTURING].includes(this.state)) return;
+        if (data.type === 'level') this.onAudioLevel?.(data.rms, Math.min(1, data.rms * 6));
+        if (data.type === 'start') this.setState(LISTENING_STATES.CAPTURING);
+        if (data.type === 'phrase') {
+          const buffer = ctx.createBuffer(1, data.samples.length, ctx.sampleRate);
+          buffer.copyToChannel(data.samples, 0);
+          this.setState(LISTENING_STATES.PROCESSING);
+          if (this.onAudioRecorded) this.onAudioRecorded(buffer, ctx);
+          else this.scheduleRestart(0);
+        }
+      };
+      mic.source.connect(node);
+      // The processor leaves its output silent. Only the replay source produces sound.
+      node.connect(ctx.destination);
+      ctx.onstatechange = () => {
+        if (ctx.state === 'interrupted' || ctx.state === 'suspended') interrupt();
+      };
+      this.setState(LISTENING_STATES.CALIBRATING);
     } catch (err) {
-      if (generation !== this.sessionGeneration) return;
-      console.warn('[TalkingTomController] Audio VAD start error:', err);
-      const isDenied = err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError';
+      if (!current()) return;
+      this.stopAudioVad();
+      this.isExplicitlyEnabled = false;
+      const denied = err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError';
       this.setState(LISTENING_STATES.ERROR, {
-        error: isDenied ? 'not-allowed' : 'audio-capture',
-        message: isDenied
-          ? 'Microphone access denied. Please grant microphone permission so Ayush can hear you!'
-          : 'Could not access microphone.'
+        error: denied ? 'not-allowed' : 'audio-capture',
+        message: denied ? 'Allow microphone access in your browser settings, then tap Retry.'
+          : err.name === 'NotFoundError' ? 'No microphone found. Connect one and tap Retry.'
+          : 'Microphone interrupted. Tap Retry to enable audio.'
       });
-      if (typeof this.onError === 'function') {
-        this.onError(isDenied ? 'not-allowed' : 'audio-capture');
-      }
-    }
-  }
-
-  async handleAudioPhraseCaptured(blob, _durationMs) {
-    if (!this.isExplicitlyEnabled || this.state === LISTENING_STATES.SPEAKING || this.state === LISTENING_STATES.PAUSED) {
-      return;
-    }
-
-    const currentGen = this.sessionGeneration;
-    this.setState(LISTENING_STATES.PROCESSING, { message: 'Hearing your phrase...' });
-
-    // Gate VAD during transcription and character playback (Spec §7)
-    this.speechSegmenter.pause();
-
-    try {
-      // 1. Attempt speech-to-text via TranscriptionService (/api/stt)
-      const sttResult = await this.transcriptionService.transcribe(blob, {
-        language: this.options.recognitionLanguage
-      });
-
-      if (currentGen !== this.sessionGeneration || !this.isExplicitlyEnabled) {
-        return;
-      }
-
-      if (sttResult.ok && sttResult.text) {
-        const cleanText = normalizeTranscript(sttResult.text);
-        if (isValidSpeechTranscript(cleanText)) {
-          this.processFinalPhrase(cleanText);
-          return;
-        }
-      }
-
-      // 2. Fallback: If STT is unconfigured or unavailable, repeat the audio directly with pitch-shift!
-      const arrayBuffer = await blob.arrayBuffer();
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = new AudioCtx();
-        const decoded = await ctx.decodeAudioData(arrayBuffer);
-        ctx.close().catch(() => {});
-
-        if (currentGen !== this.sessionGeneration || !this.isExplicitlyEnabled) return;
-
-        if (typeof this.onAudioRecorded === 'function') {
-          this.onAudioRecorded(decoded, blob);
-        }
-      }
-    } catch (err) {
-      console.warn('[TalkingTomController] handleAudioPhraseCaptured error:', err);
-      if (this.isExplicitlyEnabled) {
-        this.scheduleRestart(300, 'phrase_capture_error');
-      }
     }
   }
 
@@ -556,14 +480,13 @@ export class TalkingTomController {
    * When playback ends, a single unified restart schedules recognition after speaker cooldown.
    */
   setSpeaking(isSpeaking, cooldownMs = this.options.postSpeechCooldownMs) {
+    if (!this.isExplicitlyEnabled || this.pauseReasons.size || [LISTENING_STATES.ERROR, LISTENING_STATES.RECOVERING, LISTENING_STATES.STARTING].includes(this.state)) return;
     this.clearAllTimers();
 
     if (isSpeaking) {
       // Transition to SPEAKING state (handleResult immediately ignores any input)
       logVoiceDiagnostic('speaking_started', { generation: this.sessionGeneration });
-      if (this.speechSegmenter) {
-        this.speechSegmenter.pause();
-      }
+      this.captureNode?.port.postMessage('pause');
       this.setState(LISTENING_STATES.SPEAKING);
       this.currentInterimText = '';
     } else {
@@ -849,24 +772,9 @@ export class TalkingTomController {
   handleVisibilityChange() {
     if (typeof document === 'undefined') return;
 
-    if (document.hidden) {
-      if (this.isExplicitlyEnabled && (this.state === LISTENING_STATES.LISTENING || this.state === LISTENING_STATES.PROCESSING || this.state === LISTENING_STATES.STARTING)) {
-        this.wasListeningBeforeHidden = true;
-        this.clearAllTimers();
-        if (this.recognition) {
-          try {
-            this.recognition.abort();
-          } catch {}
-        }
-        this.setState(LISTENING_STATES.PAUSED, { reason: 'hidden' });
-      }
-    } else {
-      if (this.isExplicitlyEnabled && this.wasListeningBeforeHidden) {
-        this.wasListeningBeforeHidden = false;
-        this.sessionGeneration++;
-        this.attemptRecognitionStart(this.sessionGeneration);
-      }
-    }
+    this.wasListeningBeforeHidden = document.hidden && this.isExplicitlyEnabled;
+    if (document.hidden) this.pauseListening('hidden');
+    else this.resumeListening('hidden');
   }
 
   clearAllTimers() {
@@ -890,11 +798,13 @@ export class TalkingTomController {
 
   destroy() {
     this.sessionGeneration++;
-    this.stopListening();
+    this.stopListening(false);
+    this.pauseReasons.clear();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     }
     this.recognition = null;
+    this.onPlaybackInterrupted = null;
     this.onStateChange = null;
     this.onPhraseFinalized = null;
     this.onAudioRecorded = null;

@@ -1,92 +1,48 @@
-/**
- * Annoying Ayush — Progressive Web App Service Worker
- * 
- * Provides offline shell caching, instant load times on mobile,
- * and smart cache invalidation.
- */
+const CACHE_NAME = 'annoying-ayush-pwa-v2';
 
-const CACHE_NAME = 'annoying-ayush-pwa-v1';
-
-const STATIC_PRECACHE_URLS = [
-  '/',
-  '/index.html',
-  '/favicon.svg',
-  '/manifest.json',
-  '/manifest.webmanifest',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png',
-  '/apple-touch-icon.png'
-];
-
-// Install: Pre-cache core app shell safely
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return Promise.allSettled(
-        STATIC_PRECACHE_URLS.map((url) => cache.add(url).catch((err) => console.warn('Precache skip:', url, err)))
-      );
-    }).then(() => self.skipWaiting())
-  );
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const shell = await fetch('/index.html', { cache: 'reload' });
+    if (!shell.ok) throw new Error('Game shell unavailable');
+    const html = await shell.clone().text();
+    const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map(match => match[1]);
+    await cache.addAll([...new Set(assets), '/models/ayush.glb', '/voice/phrase-capture.js',
+      '/manifest.json', '/manifest.webmanifest', '/favicon.svg', '/apple-touch-icon.png',
+      '/pwa-192x192.png', '/pwa-512x512.png', '/pwa-maskable-512x512.png']);
+    await cache.put('/index.html', shell);
+    await self.skipWaiting();
+  })());
 });
 
-// Activate: Prune stale caches
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
-  );
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter(key => key.startsWith('annoying-ayush-pwa-') && key !== CACHE_NAME)
+      .map(key => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
-// Fetch: Strategy depending on request type
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
-  // 1. API routes (/api/chat, /api/tts): Network only, never cache
-  if (url.pathname.startsWith('/api/')) {
-    return;
-  }
-
-  // 2. Non-GET requests: Bypass
-  if (event.request.method !== 'GET') {
-    return;
-  }
-
-  // 3. Static assets, models, and scripts: Stale-while-revalidate / Cache-first
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // Fetch updated version in background to refresh cache
-        fetch(event.request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => {
-              cache.put(event.request, networkResponse);
-            });
-          }
-        }).catch(() => {});
-        return cachedResponse;
-      }
-
-      // If not in cache, fetch from network and cache successful responses
-      return fetch(event.request).then((networkResponse) => {
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type === 'opaque') {
-          return networkResponse;
-        }
-
-        const responseToCache = networkResponse.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseToCache);
-        });
-
-        return networkResponse;
-      });
-    })
-  );
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    if (request.mode === 'navigate') {
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put('/index.html', response.clone());
+        if (response.status < 500) return response;
+      } catch { /* Use the installed shell while offline. */ }
+      return await cache.match('/index.html') || Response.error();
+    }
+    const cached = await cache.match(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    if (response.ok && response.status === 200) await cache.put(request, response.clone());
+    return response;
+  })());
 });
-

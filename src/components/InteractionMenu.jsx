@@ -26,7 +26,7 @@ export default function InteractionMenu({
   ayushName = 'Ayush',
   onAyushReply = () => {}
 }) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(() => window.matchMedia('(max-width: 640px) and (orientation: portrait)').matches);
   const actions = [
     {
       id: 'kiss',

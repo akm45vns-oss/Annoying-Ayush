@@ -121,7 +121,12 @@ class AyushVoicePackManager {
    * Stop active playback cleanly
    */
   stopPlayback() {
+    this.cancelLoad?.();
+    this.cancelLoad = null;
     if (this.currentAudioEl) {
+      this.currentAudioEl.oncanplaythrough = null;
+      this.currentAudioEl.onended = null;
+      this.currentAudioEl.onerror = null;
       try {
         this.currentAudioEl.pause();
         this.currentAudioEl.currentTime = 0;
@@ -154,7 +159,7 @@ class AyushVoicePackManager {
    * 2. Static file in /audio/ayush/<actionId>.mp3
    * Returns true if audio started playing, false if no voice file exists.
    */
-  async playActionVoice(actionId, { onAmplitude = () => {}, onEnded = () => {} } = {}) {
+  async playActionVoice(actionId, { volume = 1, onAmplitude = () => {}, onEnded = () => {} } = {}) {
     this.stopPlayback();
 
     const dataUrl = this.getCustomVoiceDataUrl(actionId);
@@ -167,13 +172,21 @@ class AyushVoicePackManager {
 
     return new Promise((resolve) => {
       const audio = new Audio();
+      this.currentAudioEl = audio;
+      audio.volume = volume;
       audio.preload = 'auto';
       audio.src = audioUrl;
 
       let hasStarted = false;
+      const timeout = setTimeout(() => audio.onerror?.(), 1200);
+      this.cancelLoad = () => {
+        clearTimeout(timeout);
+        resolve(false);
+      };
 
       audio.oncanplaythrough = () => {
-        if (hasStarted) return;
+        if (hasStarted || this.currentAudioEl !== audio) return;
+        clearTimeout(timeout);
         hasStarted = true;
         this.currentAudioEl = audio;
         this.isPlaying = true;
@@ -226,6 +239,7 @@ class AyushVoicePackManager {
         audio.play().then(() => {
           resolve(true);
         }).catch(() => {
+          if (this.currentAudioEl !== audio) return;
           this.stopPlayback();
           onEnded();
           resolve(false);
@@ -244,14 +258,7 @@ class AyushVoicePackManager {
         resolve(false);
       };
 
-      // Timeout guard: if audio doesn't load within 1.2s, treat as not found
-      setTimeout(() => {
-        if (!hasStarted) {
-          audio.src = '';
-          onEnded();
-          resolve(false);
-        }
-      }, 1200);
+
     });
   }
 }

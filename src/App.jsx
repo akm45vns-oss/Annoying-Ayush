@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Mic, Pause, Play, Square, RefreshCw } from 'lucide-react';
+import { Mic, Pause, Play, Square } from 'lucide-react';
 import Header from './components/Header';
 import AyushScene from './components/AyushScene';
 import SpeechBubble from './components/SpeechBubble';
@@ -71,7 +71,7 @@ export default function App() {
 
   // Milestone 3 & 4: Voice repeat state (authoritative Talking Tom lifecycle)
   const [activeTab, setActiveTab] = useState('play'); // 'play' | 'chat'
-  const prevTabRef = useRef(activeTab);
+  const repeatBlocked = activeTab === 'chat' || activeNav !== 'home' || isSettingsOpen || isOnboardingOpen || isInstallModalOpen || isDailyRewardOpen || isSecretLetterOpen;
   const [talkingVolume, setTalkingVolume] = useState(0);
   const [listeningState, setListeningState] = useState(() => talkingTomController.state);
   const [micErrorMessage, setMicErrorMessage] = useState('');
@@ -114,14 +114,14 @@ export default function App() {
                       listeningState === LISTENING_STATES.SPEAKING;
 
   const isPaused = listeningState === LISTENING_STATES.PAUSED;
-  const isVoiceActive = isListening || isPaused || listeningState === LISTENING_STATES.RECOVERING;
+  const isVoiceActive = isListening || isPaused;
   const [audioLevel, setAudioLevel] = useState(0);
 
   // Sync listeningState and audioLevel with talkingTomController state events
   useEffect(() => {
     const handleState = (state, detail = {}) => {
       setListeningState(state);
-      if (state === LISTENING_STATES.ERROR && detail.message) {
+      if ((state === LISTENING_STATES.ERROR || state === LISTENING_STATES.RECOVERING) && detail.message) {
         setMicErrorMessage(detail.message);
       } else if (state === LISTENING_STATES.LISTENING || 
                  state === LISTENING_STATES.CAPTURING || 
@@ -156,16 +156,16 @@ export default function App() {
     async function checkAutoStart() {
       if (talkingTomController.hasOptedIn()) {
         const perm = await checkMicrophonePermission();
-        if (isMounted && perm === 'granted') {
+        if (isMounted && perm === 'granted' && talkingTomController.state === LISTENING_STATES.IDLE) {
           talkingTomController.startListening();
         }
       }
     }
-    checkAutoStart();
+    if (!repeatBlocked && !talkingTomController.isExplicitlyEnabled) checkAutoStart();
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [repeatBlocked]);
 
   // Secret combo buffer
   const comboBufferRef = useRef([]);
@@ -261,7 +261,9 @@ export default function App() {
   }, []);
 
   // Stop ALL active voice playback (both pipelines) if interrupting with another tap or action
+  const actionVoiceId = useRef(0);
   const interruptVoiceIfPlaying = useCallback(() => {
+    actionVoiceId.current++;
     let didStop = false;
     if (voiceEngine.isPlaying) {
       voiceEngine.stopPlayback();
@@ -271,7 +273,7 @@ export default function App() {
       clonedVoiceEngine.stopPlayback();
       didStop = true;
     }
-    if (ayushVoicePack.isPlaying) {
+    if (ayushVoicePack.currentAudioEl) {
       ayushVoicePack.stopPlayback();
       didStop = true;
     }
@@ -279,14 +281,14 @@ export default function App() {
       try { window.speechSynthesis.cancel(); } catch {}
       didStop = true;
     }
-    talkingTomController.setSpeaking(false, 300);
+    if ([LISTENING_STATES.LISTENING, LISTENING_STATES.CAPTURING, LISTENING_STATES.PROCESSING, LISTENING_STATES.SPEAKING].includes(talkingTomController.state)) {
+      talkingTomController.setSpeaking(true);
+      talkingTomController.setSpeaking(false, 850);
+    }
     if (didStop) setTalkingVolume(0);
   }, []);
 
-  // Talking Tom Continuous Repeat Loop:
-  // When user finishes a phrase, Ayush repeats it using either the selected voice mode (text)
-  // or native Talking Tom pitch-shifted audio recording (mobile/Android WebView fallback),
-  // then resumes listening after a feedback-preventing cooldown.
+  // Older recognition-only browsers use text. Modern phones replay captured audio.
   useEffect(() => {
     talkingTomController.onPhraseFinalized = (phrase) => {
       talkingTomController.setSpeaking(true);
@@ -319,88 +321,64 @@ export default function App() {
       });
     };
 
-    // Native Talking Tom audio repeat fallback (for Android APK / WebViews lacking SpeechRecognition)
-    talkingTomController.onAudioRecorded = (audioBuffer) => {
+    talkingTomController.onPlaybackInterrupted = () => {
+      actionVoiceId.current++;
+      ayushVoicePack.stopPlayback();
+      voiceEngine.stopPlayback();
+      clonedVoiceEngine.stopPlayback();
+      handlePlaybackEnd();
+    };
+
+    talkingTomController.onAudioRecorded = (audioBuffer, context) => {
       talkingTomController.setSpeaking(true);
       handlePlaybackStart();
       voiceEngine.audioBuffer = audioBuffer;
-      const playMode = settings.voiceMode === 'device' ? 'original' : 'funny';
+      const volume = settings.soundEnabled ? settings.masterVolume * settings.voiceVolume : 0;
       try {
         voiceEngine.playRecording(
-          playMode,
+          'funny',
           (vol) => handleAmplitude(vol),
           () => {
             handlePlaybackEnd();
-            talkingTomController.setSpeaking(false, 450);
-          }
+            talkingTomController.setSpeaking(false, 160);
+          },
+          context,
+          volume
         );
       } catch (err) {
         console.warn('voiceEngine.playRecording error:', err);
         handlePlaybackEnd();
-        talkingTomController.setSpeaking(false, 450);
+        talkingTomController.setSpeaking(false, 160);
       }
     };
 
     return () => {
+      talkingTomController.onPlaybackInterrupted = null;
       talkingTomController.onPhraseFinalized = null;
       talkingTomController.onAudioRecorded = null;
     };
-  }, [handlePlaybackStart, handleAmplitude, handlePlaybackEnd, settings.captionsEnabled, settings.voiceMode]);
+  }, [handlePlaybackStart, handleAmplitude, handlePlaybackEnd, settings.captionsEnabled, settings.voiceMode, settings.soundEnabled, settings.masterVolume, settings.voiceVolume]);
 
-  // Pause continuous repeat during AI Chat to prevent audio competition (strictly on tab transition)
   useEffect(() => {
-    if (prevTabRef.current === activeTab) return;
-    const prev = prevTabRef.current;
-    prevTabRef.current = activeTab;
-
-    if (activeTab === 'chat') {
-      talkingTomController.pauseListening();
-    } else if (prev === 'chat' && activeTab === 'play') {
-      talkingTomController.resumeListening();
-    }
-  }, [activeTab]);
+    if (repeatBlocked) talkingTomController.pauseListening('panel');
+    else talkingTomController.resumeListening('panel');
+  }, [repeatBlocked]);
 
   const handleStartListening = useCallback(() => {
-    soundManager.playPop();
     setMicErrorMessage('');
-    clonedVoiceEngine.unlockAudio();
-    voiceEngine.getAudioContext();
+    if (!talkingTomController.canRecordVoice()) clonedVoiceEngine.unlockAudio();
     talkingTomController.startListening();
   }, []);
 
-  const handlePauseListening = useCallback(() => {
-    soundManager.playPop();
-    talkingTomController.pauseListening();
-  }, []);
-
-  const handleResumeListening = useCallback(() => {
-    soundManager.playPop();
-    clonedVoiceEngine.unlockAudio();
-    talkingTomController.resumeListening();
-  }, []);
-
-  const handleStopListening = useCallback(() => {
-    soundManager.playPop();
-    talkingTomController.stopListening();
-    interruptVoiceIfPlaying();
-  }, [interruptVoiceIfPlaying]);
-
-  const handleToggleListening = useCallback(() => {
-    soundManager.playPop();
-    setMicErrorMessage('');
-    if (talkingTomController.isExplicitlyEnabled) {
-      if (listeningState === LISTENING_STATES.PAUSED) {
-        clonedVoiceEngine.unlockAudio();
-        talkingTomController.resumeListening();
-      } else {
-        talkingTomController.pauseListening();
-      }
-    } else {
-      clonedVoiceEngine.unlockAudio();
-      voiceEngine.getAudioContext();
-      talkingTomController.startListening();
-    }
-  }, [listeningState]);
+  const handlePauseListening = useCallback(() => talkingTomController.pauseListening(), []);
+  const handleResumeListening = useCallback(() => talkingTomController.resumeListening(), []);
+  const handleStopListening = useCallback(() => talkingTomController.stopListening(), []);
+  const handleToggleListening = () => {
+    if (repeatBlocked) return;
+    if (isPaused) handleResumeListening();
+    else if (isListening) handlePauseListening();
+    else handleStartListening();
+  };
 
   // Reset character and state cleanly
   const resetToIdle = useCallback(() => {
@@ -462,6 +440,23 @@ export default function App() {
     return false;
   }, [getNextDialogue, interruptVoiceIfPlaying, scheduleReturnToIdle, settings.gfName, settings.ayushName, showSpeech]);
 
+  const playActionVoice = useCallback((id, fallback) => {
+    if (!settings.soundEnabled) return;
+    const request = actionVoiceId.current;
+    talkingTomController.setSpeaking(true);
+    ayushVoicePack.playActionVoice(id, {
+      volume: settings.masterVolume * settings.voiceVolume,
+      onAmplitude: handleAmplitude,
+      onEnded: () => {
+        if (request !== actionVoiceId.current) return;
+        setTalkingVolume(0);
+        talkingTomController.setSpeaking(false, 850);
+      }
+    }).then(played => {
+      if (!played && request === actionVoiceId.current) fallback();
+    });
+  }, [handleAmplitude, settings.soundEnabled, settings.masterVolume, settings.voiceVolume]);
+
   // Main Action trigger (buttons)
   const triggerAction = useCallback((actionId) => {
     interruptVoiceIfPlaying();
@@ -479,12 +474,7 @@ export default function App() {
       showSpeech(quote, 3400);
       scheduleReturnToIdle(3200);
 
-      ayushVoicePack.playActionVoice('kiss', {
-        onAmplitude: (vol) => setTalkingVolume(vol),
-        onEnded: () => setTalkingVolume(0)
-      }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playKiss();
-      });
+      playActionVoice('kiss', () => soundManager.playKiss());
     } else if (actionId === 'hug') {
       if (settings.floatingEffectsEnabled) {
         setHeartBurst((b) => b + 1);
@@ -493,23 +483,13 @@ export default function App() {
       showSpeech(quote, 3600);
       scheduleReturnToIdle(3400);
 
-      ayushVoicePack.playActionVoice('hug', {
-        onAmplitude: (vol) => setTalkingVolume(vol),
-        onEnded: () => setTalkingVolume(0)
-      }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playHug();
-      });
+      playActionVoice('hug', () => soundManager.playHug());
     } else if (actionId === 'blush') {
       const quote = getNextDialogue('blush');
       showSpeech(quote, 3200);
       scheduleReturnToIdle(3200);
 
-      ayushVoicePack.playActionVoice('blush', {
-        onAmplitude: (vol) => setTalkingVolume(vol),
-        onEnded: () => setTalkingVolume(0)
-      }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playBlush();
-      });
+      playActionVoice('blush', () => soundManager.playBlush());
     } else if (actionId === 'cuddle') {
       if (settings.floatingEffectsEnabled) {
         setHeartBurst((b) => b + 1);
@@ -518,24 +498,14 @@ export default function App() {
       showSpeech(quote, 3600);
       scheduleReturnToIdle(3600);
 
-      ayushVoicePack.playActionVoice('cuddle', {
-        onAmplitude: (vol) => setTalkingVolume(vol),
-        onEnded: () => setTalkingVolume(0)
-      }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playPurr();
-      });
+      playActionVoice('cuddle', () => soundManager.playPurr());
     } else if (actionId === 'laugh') {
       handleAnnoyanceTap();
       const quote = getNextDialogue('teasing');
       showSpeech(quote, 3200);
       scheduleReturnToIdle(3200);
 
-      ayushVoicePack.playActionVoice('laugh', {
-        onAmplitude: (vol) => setTalkingVolume(vol),
-        onEnded: () => setTalkingVolume(0)
-      }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playLaugh();
-      });
+      playActionVoice('laugh', () => soundManager.playLaugh());
     } else if (actionId === 'loveNote') {
       if (settings.floatingEffectsEnabled) {
         setHeartBurst((b) => b + 1);
@@ -544,12 +514,7 @@ export default function App() {
       showSpeech(quote, 4000);
       scheduleReturnToIdle(3600);
 
-      ayushVoicePack.playActionVoice('loveNote', {
-        onAmplitude: (vol) => setTalkingVolume(vol),
-        onEnded: () => setTalkingVolume(0)
-      }).then((played) => {
-        if (!played && settings.soundEnabled) soundManager.playSparkle();
-      });
+      playActionVoice('loveNote', () => soundManager.playSparkle());
     } else if (actionId === 'boop') {
       showSpeech(getNextDialogue('teasing'), 2800);
       scheduleReturnToIdle(2600);
@@ -564,6 +529,7 @@ export default function App() {
     getNextDialogue,
     handleAnnoyanceTap,
     interruptVoiceIfPlaying,
+    playActionVoice,
     recordComboAction,
     scheduleReturnToIdle,
     settings.floatingEffectsEnabled,
@@ -854,7 +820,8 @@ export default function App() {
             setIsHovered={setIsHovered}
             heartBurst={heartBurst}
             talkingVolume={talkingVolume}
-            floatingEffectsEnabled={settings.floatingEffectsEnabled}
+            graphicsQuality={settings.graphicsQuality}
+            floatingEffectsEnabled={settings.floatingEffectsEnabled && !settings.reducedMotion}
             roomTheme={progression.room?.currentTheme || 'studio'}
             lightingMode={progression.room?.currentLighting || 'day'}
             equippedWardrobe={progression.wardrobe?.equipped || {}}
@@ -865,7 +832,7 @@ export default function App() {
           {/* Hands-free listening status & toggle */}
           {activeTab !== 'chat' && (
             <div className="tom-start-prompt-wrap">
-              {!isVoiceActive ? (
+              {!isVoiceActive && !micErrorMessage ? (
                 <button
                   type="button"
                   className="tom-start-prompt-btn"
@@ -875,7 +842,7 @@ export default function App() {
                   <Mic size={16} className="prompt-mic-icon" />
                   <span>Tap to Talk to Ayush 🎙️</span>
                 </button>
-              ) : (
+              ) : isVoiceActive ? (
                 <div className={`tom-voice-status-pill ${listeningState}`}>
                   {/* Left: Indicator / Audio meter */}
                   {listeningState === LISTENING_STATES.CAPTURING ? (
@@ -886,7 +853,7 @@ export default function App() {
                   ) : (listeningState === LISTENING_STATES.TRANSCRIBING || listeningState === LISTENING_STATES.PROCESSING) ? (
                     <div className="status-indicator-group">
                       <span className="status-thinking-shimmer" />
-                      <span className="status-label">Thinking... ✨</span>
+                      <span className="status-label">Getting ready… ✨</span>
                     </div>
                   ) : listeningState === LISTENING_STATES.SPEAKING ? (
                     <div className="status-indicator-group">
@@ -898,11 +865,8 @@ export default function App() {
                       <span className="status-paused-dot" />
                       <span className="status-label">Mic Paused</span>
                     </div>
-                  ) : listeningState === LISTENING_STATES.RECOVERING ? (
-                    <div className="status-indicator-group">
-                      <RefreshCw size={13} className="spin-recovering" />
-                      <span className="status-label">Reconnecting...</span>
-                    </div>
+                  ) : listeningState === LISTENING_STATES.STARTING || listeningState === LISTENING_STATES.CALIBRATING ? (
+                    <span className="status-label">Opening microphone…</span>
                   ) : (
                     <div className="status-indicator-group">
                       <span className="listening-pulse-dot" />
@@ -954,7 +918,7 @@ export default function App() {
                     </button>
                   </div>
                 </div>
-              )}
+              ) : null}
               {micErrorMessage && (
                 <div className="tom-mic-error-pill">
                   <span>{micErrorMessage}</span>

@@ -188,14 +188,12 @@ class VoiceEngine {
    * @param {Function} onAmplitude - callback(normalizedVolume 0.0 to 1.0) for mouth animation
    * @param {Function} onEnded - callback when playback completes
    */
-  playRecording(mode = 'funny', onAmplitude = () => {}, onEnded = () => {}) {
+  playRecording(mode = 'funny', onAmplitude = () => {}, onEnded = () => {}, ctx = this.getAudioContext(), volume = 1) {
     this.stopPlayback();
 
     if (!this.audioBuffer) {
       throw new Error('No recording available to play.');
     }
-
-    const ctx = this.getAudioContext();
 
     // Source Node
     const source = ctx.createBufferSource();
@@ -218,7 +216,15 @@ class VoiceEngine {
 
     // Main Gain
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.95, ctx.currentTime);
+    masterGain.gain.setValueAtTime(Math.max(0, Math.min(1, volume)), ctx.currentTime);
+    // Raise quiet phone recordings before compression, keeping loud phrases comfortable.
+    const samples = this.audioBuffer.getChannelData(0);
+    let energy = 0;
+    for (const sample of samples) energy += sample * sample;
+    const rms = Math.sqrt(energy / samples.length);
+    const inputGain = ctx.createGain();
+    inputGain.gain.value = Math.min(5, 0.15 / Math.max(0.015, rms));
+    source.connect(inputGain);
 
     if (mode === 'funny') {
       // Talking Tom cartoon chipmunk voice effect:
@@ -238,7 +244,7 @@ class VoiceEngine {
       formantBoost.gain.setValueAtTime(4.5, ctx.currentTime);
 
       // Chain: source -> highpass -> formantBoost -> compressor -> analyser -> masterGain -> destination
-      source.connect(highpass);
+      inputGain.connect(highpass);
       highpass.connect(formantBoost);
       formantBoost.connect(compressor);
       compressor.connect(analyser);
@@ -249,7 +255,7 @@ class VoiceEngine {
       source.playbackRate.setValueAtTime(1.0, ctx.currentTime);
 
       // Chain: source -> compressor -> analyser -> masterGain -> destination
-      source.connect(compressor);
+      inputGain.connect(compressor);
       compressor.connect(analyser);
       analyser.connect(masterGain);
       masterGain.connect(ctx.destination);
@@ -283,6 +289,9 @@ class VoiceEngine {
     updateAmplitude();
 
     source.onended = () => {
+      if (this.currentSource !== source) return;
+      source.disconnect();
+      masterGain.disconnect();
       this.isPlaying = false;
       this.currentSource = null;
       if (this.animFrameId) {
@@ -302,6 +311,7 @@ class VoiceEngine {
   stopPlayback() {
     if (this.currentSource) {
       try {
+        this.currentSource.onended = null;
         this.currentSource.stop();
         this.currentSource.disconnect();
       } catch {}

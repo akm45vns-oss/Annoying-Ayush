@@ -21,6 +21,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { DEFAULT_SETTINGS, calculateDaysTogether } from '../utils/romanticSettings';
+import { talkingTomController } from '../utils/talkingTomController';
 import { soundManager } from '../utils/audioEffects';
 import { ayushVoicePack, VOICE_ACTIONS } from '../utils/ayushVoicePack';
 
@@ -55,40 +56,74 @@ export default function RomanticSettingsModal({
     return map;
   });
   const mediaRecorderRef = useRef(null);
-  const audioChunksRef = useRef([]);
+  const recordingRequest = useRef(0);
+  const [recordError, setRecordError] = useState('');
+
+  useEffect(() => {
+    return () => {
+      recordingRequest.current++;
+      const recorder = mediaRecorderRef.current;
+      if (recorder) {
+        recorder.onstop = null;
+        recorder.ondataavailable = null;
+        if (recorder.state !== 'inactive') recorder.stop();
+        recorder.stream.getTracks().forEach(track => track.stop());
+        mediaRecorderRef.current = null;
+      }
+      setRecordingAction(null);
+      setRecordError('');
+      setPlayingAction(null);
+      if (isOpen && activeTab === 'audio') ayushVoicePack.stopPlayback();
+    };
+  }, [isOpen, activeTab, showVoicePack]);
 
   const startVoiceRecording = async (actionId) => {
+    if (recordingAction || mediaRecorderRef.current) return;
+    const request = ++recordingRequest.current;
+    setRecordError('');
+    setRecordingAction(actionId);
+    let stream;
     try {
-      soundManager.playPop();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      audioChunksRef.current = [];
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (request !== recordingRequest.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       const mr = new MediaRecorder(stream);
+      const chunks = [];
       mediaRecorderRef.current = mr;
-      setRecordingAction(actionId);
-
-      mr.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
-      };
-
+      mr.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
       mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(audioChunksRef.current, { type: mr.mimeType || 'audio/webm' });
-        await ayushVoicePack.saveActionVoiceBlob(actionId, blob);
-        setVoicePackRecordings((prev) => ({ ...prev, [actionId]: true }));
-        setRecordingAction(null);
-        soundManager.playSparkle();
+        stream.getTracks().forEach(track => track.stop());
+        mediaRecorderRef.current = null;
+        try {
+          await ayushVoicePack.saveActionVoiceBlob(actionId, new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
+          if (request !== recordingRequest.current) return;
+          setVoicePackRecordings(prev => ({ ...prev, [actionId]: true }));
+          soundManager.playSparkle();
+        } catch {
+          if (request === recordingRequest.current) setRecordError('Could not save this clip. Try a shorter recording.');
+        } finally {
+          if (request === recordingRequest.current) setRecordingAction(null);
+        }
       };
-
       mr.start();
-    } catch (err) {
-      console.warn('Could not record voice note:', err);
-      setRecordingAction(null);
+    } catch {
+      stream?.getTracks().forEach(track => track.stop());
+      if (request === recordingRequest.current) {
+        mediaRecorderRef.current = null;
+        setRecordingAction(null);
+        setRecordError('Could not record. Check microphone permission and try again.');
+      }
     }
   };
 
   const stopVoiceRecording = () => {
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
+    } else {
+      recordingRequest.current++;
+      setRecordingAction(null);
     }
   };
 
@@ -397,6 +432,7 @@ export default function RomanticSettingsModal({
               </section>
 
               {/* Speech Recognition */}
+              {!talkingTomController.canRecordVoice() && (
               <section className="settings-section">
                 <h3 className="section-label">
                   <Globe size={14} className="label-icon text-purple" />
@@ -480,9 +516,10 @@ export default function RomanticSettingsModal({
                   </button>
                 </div>
                 <p className="model-path-note" style={{ marginTop: '8px' }}>
-                  ⚡ <strong>Recognition Engine:</strong> Browser Web Speech API active. Hindi and Indian English are natively recognized. Bhojpuri uses native browser dialect recognition or falls back gracefully to Hindi.
+                  ⚡ <strong>Recognition Engine:</strong> Browser speech recognition fallback. Hindi and Indian English are natively recognized. Bhojpuri uses native browser dialect recognition or falls back gracefully to Hindi.
                 </p>
               </section>
+              )}
 
               {/* Voice Repetition Engine */}
               <section className="settings-section">
@@ -490,18 +527,11 @@ export default function RomanticSettingsModal({
                   <Volume2 size={14} className="label-icon text-purple" />
                   <span>Voice Repetition Engine</span>
                 </h3>
-                <div className="active-voice-engine-banner">
-                  <span className="voice-engine-emoji">🇮🇳</span>
-                  <div className="voice-engine-details">
-                    <div className="voice-engine-title-row">
-                      <span className="voice-engine-title">Free Indian Male Voice Engine</span>
-                      <span className="badge-recorded">✓ Active & Free</span>
-                    </div>
-                    <p className="voice-engine-desc">
-                      Voice repetition uses high-quality Indian Male speech synthesis (Madhur / Prabhat / Google Indian Male). Zero latency, zero cost, and 100% private offline playback.
-                    </p>
-                  </div>
-                </div>
+                <p className="settings-hint-text">
+                  {talkingTomController.canRecordVoice()
+                    ? 'Ayush plays your own voice back at a higher pitch after you pause. Hindi, Hinglish, Bhojpuri and other languages work on your device.'
+                    : 'This browser uses speech recognition and a device voice when available.'}
+                </p>
               </section>
 
               {/* Collapsible: Ayush Real Voice Pack */}
@@ -524,6 +554,7 @@ export default function RomanticSettingsModal({
                       Record short, affectionate voice messages on your phone! When {formData.gfName || 'she'} taps romantic interactions, your real voice will speak to her:
                     </p>
 
+                    {recordError && <p role="alert">{recordError}</p>}
                     <div className="voice-pack-list">
                       {VOICE_ACTIONS.map((action) => {
                         const isRecorded = voicePackRecordings[action.id];
@@ -568,7 +599,8 @@ export default function RomanticSettingsModal({
                                 </button>
                               )}
 
-                              <label className="voice-pack-btn secondary" title="Upload audio file (mp3/wav/m4a)">
+                              {!talkingTomController.canRecordVoice() && (
+                  <label className="voice-pack-btn secondary" title="Upload audio file (mp3/wav/m4a)">
                                 <span>📁 Upload</span>
                                 <input
                                   type="file"
@@ -580,6 +612,7 @@ export default function RomanticSettingsModal({
                                   }}
                                 />
                               </label>
+                  )}
 
                               {isRecorded && (
                                 <>
@@ -694,7 +727,7 @@ export default function RomanticSettingsModal({
 
                 <div className="privacy-info-card">
                   <p className="privacy-text">
-                    🔒 <strong>100% Client-Side Privacy:</strong> Microphone speech recognition is processed locally in real-time. No recordings are ever sent to remote servers.
+                    🔒 <strong>100% Client-Side Privacy:</strong> Recorded voice repeats are processed on your device. Browser speech recognition, when used, follows your browser’s privacy settings.
                   </p>
                 </div>
 

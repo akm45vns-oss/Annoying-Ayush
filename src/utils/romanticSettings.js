@@ -119,6 +119,13 @@ export function loadRomanticSettings() {
       soundEnabled: typeof parsed.soundEnabled === 'boolean' ? parsed.soundEnabled : DEFAULT_SETTINGS.soundEnabled,
       romanticMessagesEnabled: typeof parsed.romanticMessagesEnabled === 'boolean' ? parsed.romanticMessagesEnabled : DEFAULT_SETTINGS.romanticMessagesEnabled,
       floatingEffectsEnabled: typeof parsed.floatingEffectsEnabled === 'boolean' ? parsed.floatingEffectsEnabled : DEFAULT_SETTINGS.floatingEffectsEnabled,
+      ...Object.fromEntries(['masterVolume', 'voiceVolume', 'sfxVolume'].map(key => [
+        key, Number.isFinite(parsed[key]) ? Math.max(0, Math.min(1, parsed[key])) : DEFAULT_SETTINGS[key]
+      ])),
+      ...Object.fromEntries(['tutorialCompleted', 'captionsEnabled', 'reducedMotion', 'hapticsEnabled'].map(key => [
+        key, typeof parsed[key] === 'boolean' ? parsed[key] : DEFAULT_SETTINGS[key]
+      ])),
+      graphicsQuality: ['low', 'balanced', 'high'].includes(parsed.graphicsQuality) ? parsed.graphicsQuality : DEFAULT_SETTINGS.graphicsQuality,
       customModelUrl: sanitizedModelUrl,
       voiceMode: ['funny', 'device', 'cloned'].includes(parsed.voiceMode) ? parsed.voiceMode : DEFAULT_SETTINGS.voiceMode,
       recognitionLanguage: ['auto', 'hi-IN', 'en-IN', 'hinglish', 'bho-IN'].includes(parsed.recognitionLanguage) ? parsed.recognitionLanguage : DEFAULT_SETTINGS.recognitionLanguage,

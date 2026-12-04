@@ -54,7 +54,7 @@ function FloatingParticles() {
  * Compact, Tasteful Cozy Studio Podium Mat
  * Proportionate to Ayush, resting cleanly directly under his sneakers.
  */
-function StudioStage() {
+function StudioStage({ shadows }) {
   return (
     <group position={[0, -0.88, 0]}>
       {/* Soft circular pastel mat */}
@@ -69,14 +69,15 @@ function StudioStage() {
       </mesh>
 
       {/* Realistic soft ground shadow anchoring Ayush's soles */}
-      <ContactShadows 
+      {shadows && <ContactShadows 
         position={[0, 0.005, 0]} 
+        resolution={128}
         opacity={0.65} 
         scale={2.6} 
         blur={1.5} 
         far={1.6} 
         color="#70485c" 
-      />
+      />}
     </group>
   );
 }
@@ -122,6 +123,7 @@ export default function AyushScene({
   heartBurst = 0,
   talkingVolume = 0,
   floatingEffectsEnabled = true,
+  graphicsQuality = 'high',
   roomTheme = 'studio',
   lightingMode = 'day',
   equippedWardrobe = {},
@@ -169,8 +171,8 @@ export default function AyushScene({
       onPointerUp={handlePointerUp}
     >
       <Canvas
-        shadows
-        dpr={[1, 2]}
+        shadows={graphicsQuality !== 'low'}
+        dpr={graphicsQuality === 'low' ? 1 : [1, graphicsQuality === 'balanced' ? 1.25 : 1.5]}
         // Camera positioned for prominent full-body framing (83% viewport height) with headroom above hair
         camera={{ position: [0, 0.38, 3.24], fov: 44 }}
         gl={{ 
@@ -213,7 +215,7 @@ export default function AyushScene({
         <RoomEnvironment themeId={roomTheme} lightingMode={lightingMode} />
 
         {/* 3D Studio Stage & Atmosphere */}
-        <StudioStage />
+        <StudioStage shadows={graphicsQuality !== 'low'} />
         {floatingEffectsEnabled && <FloatingParticles />}
         {floatingEffectsEnabled && <FloatingHearts burstTrigger={heartBurst} />}
 

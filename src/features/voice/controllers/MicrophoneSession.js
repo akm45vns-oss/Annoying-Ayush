@@ -21,6 +21,7 @@ export class MicrophoneSession {
       ...options
     };
 
+    this.generation = 0;
     this.stream = null;
     this.audioContext = null;
     this.source = null;
@@ -74,7 +75,8 @@ export class MicrophoneSession {
     }
 
     // Teardown any stale or broken previous stream before acquiring fresh
-    await this.stop();
+    if (this.stream || this.audioContext) await this.stop();
+    const generation = ++this.generation;
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       this.setStatus('error');
@@ -86,6 +88,11 @@ export class MicrophoneSession {
     this.setStatus('requesting');
 
     try {
+      // Start the context while the phone still has the player's tap activation.
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new AudioCtx();
+      this.audioContext = ctx;
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: this.options.echoCancellation,
@@ -96,6 +103,10 @@ export class MicrophoneSession {
         video: false
       });
 
+      if (generation !== this.generation) {
+        stream.getTracks().forEach(track => track.stop());
+        throw new Error('Microphone request cancelled.');
+      }
       this.stream = stream;
 
       // Attach track onended listeners to detect hardware disconnect or system revocation
@@ -107,24 +118,17 @@ export class MicrophoneSession {
         track.addEventListener('ended', handleEnded);
       });
 
-      // Initialize Web Audio pipeline
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        this.audioContext = new AudioCtx();
-        if (this.audioContext.state === 'suspended') {
-          await this.audioContext.resume().catch(() => {});
-        }
-
-        this.source = this.audioContext.createMediaStreamSource(stream);
-        this.analyser = this.audioContext.createAnalyser();
-        this.analyser.fftSize = this.options.fftSize;
-        this.analyser.smoothingTimeConstant = 0.4;
-        this.source.connect(this.analyser);
-      }
+      this.source = ctx.createMediaStreamSource(stream);
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = this.options.fftSize;
+      this.analyser.smoothingTimeConstant = 0.4;
+      this.source.connect(this.analyser);
 
       this.setStatus('listening');
       return this.stream;
     } catch (err) {
+      if (generation !== this.generation) throw err;
+      await this.stop();
       this.setStatus('error');
       throw err;
     }
@@ -171,6 +175,7 @@ export class MicrophoneSession {
    * Explicitly stop all microphone tracks and close AudioContext (Full teardown)
    */
   async stop() {
+    this.generation++;
     // Remove track listeners and stop hardware tracks
     if (this.stream) {
       this.stream.getAudioTracks().forEach((track) => {
@@ -196,14 +201,13 @@ export class MicrophoneSession {
 
     this.analyser = null;
 
-    if (this.audioContext && this.audioContext.state !== 'closed') {
-      try {
-        await this.audioContext.close();
-      } catch {}
-    }
+    const ctx = this.audioContext;
     this.audioContext = null;
-
     this.setStatus('off');
+    if (ctx && ctx.state !== 'closed') {
+      ctx.onstatechange = null;
+      await ctx.close().catch(() => {});
+    }
   }
 }
 

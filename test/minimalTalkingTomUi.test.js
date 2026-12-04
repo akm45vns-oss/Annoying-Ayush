@@ -99,12 +99,13 @@ describe('Minimal Talking Tom Experience — UI Simplification Verification', ()
     assert.match(settingsSource, /Hinglish/);
     assert.match(settingsSource, /Indian English/);
     assert.match(settingsSource, /Bhojpuri \(भोजपुरी\)/);
-    assert.match(settingsSource, /Browser Web Speech API active/);
+    assert.match(settingsSource, /Browser speech recognition fallback/);
   });
 
-  it('Settings modal uses Free Indian Male Voice Engine and contains no voice chooser options', () => {
+  it('Settings describes local pitched playback and keeps legacy recognition settings in the fallback', () => {
     assert.match(settingsSource, /Voice Repetition Engine/);
-    assert.match(settingsSource, /Free Indian Male Voice Engine/);
+    assert.match(settingsSource, /plays your own voice back at a higher pitch/);
+    assert.match(settingsSource, /!talkingTomController\.canRecordVoice\(\) &&/);
     assert.doesNotMatch(settingsSource, /Funny Ayush/);
     assert.doesNotMatch(settingsSource, /Cloned Voice/);
   });

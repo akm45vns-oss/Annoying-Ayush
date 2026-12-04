@@ -455,7 +455,7 @@ export default function CustomAyushModel({
     }
 
     // Jaw bone speech modulation
-    if (bones.jaw && talkingVolume > 0.05) {
+    if (bones.jaw) {
       const extraJaw = Math.min(0.18, talkingVolume * 0.32);
       bones.jaw.rotation.x = THREE.MathUtils.damp(bones.jaw.rotation.x, extraJaw, 15, delta);
     }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, Component } from 'react';
+import React, { Suspense, Component } from 'react';
 import { useFrame } from '@react-three/fiber';
 import AyushCharacter from './AyushCharacter';
 import CustomAyushModel from './CustomAyushModel';
@@ -79,32 +79,6 @@ export default function AyushModelManager({
   equippedWardrobe = {}
 }) {
   const activeUrl = customModelUrl || '/models/ayush.glb';
-  const [defaultModelFound, setDefaultModelFound] = useState(null); // null = probing, true = found, false = not found
-
-  // Probe availability of default model file only when no custom URL is provided
-  useEffect(() => {
-    if (customModelUrl) return;
-
-    let isMounted = true;
-    fetch('/models/ayush.glb', { method: 'HEAD' })
-      .then((res) => {
-        if (!isMounted) return;
-        const contentType = res.headers.get('content-type') || '';
-        if (res.ok && !contentType.includes('text/html')) {
-          setDefaultModelFound(true);
-        } else {
-          setDefaultModelFound(false);
-        }
-      })
-      .catch(() => {
-        if (isMounted) setDefaultModelFound(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [customModelUrl]);
-
   // Procedural character as fallback
   const proceduralFallback = (
     <AyushCharacter
@@ -117,33 +91,21 @@ export default function AyushModelManager({
     />
   );
 
-  const isModelActive = customModelUrl ? true : defaultModelFound;
-
-  // If custom model is confirmed not available or errored, render procedural chibi
-  if (isModelActive === false) {
-    return proceduralFallback;
-  }
-
   // Render Custom Model with ErrorBoundary and Suspense Loader
   return (
     <ModelErrorBoundary 
       key={activeUrl}
       fallback={proceduralFallback}
-      onError={() => setDefaultModelFound(false)}
     >
       <Suspense fallback={<ModelLoaderIndicator />}>
-        {isModelActive === true ? (
-          <CustomAyushModel
+        <CustomAyushModel
             modelUrl={activeUrl}
             currentAction={currentAction}
             onTapPart={onTapPart}
             setIsHovered={setIsHovered}
             talkingVolume={talkingVolume}
             equippedWardrobe={equippedWardrobe}
-          />
-        ) : (
-          proceduralFallback
-        )}
+        />
       </Suspense>
     </ModelErrorBoundary>
   );
