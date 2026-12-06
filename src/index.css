@@ -5513,3 +5513,123 @@ html, body {
   .wardrobe-inline { height: 100%; }
   .wardrobe-inline .wardrobe-sheet { border-radius: 0; }
 }
+/* Rose stationery and cream paper carry the studio palette into the controls. */
+:root {
+  --color-bg: #f7dce2;
+  --color-surface: #fffbf7;
+  --color-surface-soft: #fbe9ed;
+  --color-primary: #a5355b;
+  --color-primary-hover: #832747;
+  --color-primary-soft: #f5d2dc;
+  --color-text: #482738;
+  --color-text-muted: #745665;
+  --color-border: #edcfd4;
+}
+
+.game-app-wrapper {
+  background: radial-gradient(ellipse at top, #fff3e8, transparent 70%),
+    repeating-linear-gradient(90deg, #f5d7df 0 16px, #f9dfe4 16px 32px);
+}
+.game-container { max-width: 100%; }
+.game-header {
+  background: linear-gradient(110deg, #fff8ee, #fff0f2 78%);
+  padding-inline: clamp(8px, 3vw, 26px);
+}
+.header-content { min-height: 60px; }
+.game-title, .sheet-title, .wardrobe-title, .onboarding-title {
+  color: #652e44;
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: -.035em;
+}
+.game-title { font-size: clamp(1.06rem, 4.6vw, 1.65rem); gap: 6px; }
+.heart-secret-btn {
+  border-radius: 50% 50% 46% 46%;
+  background: #f6d6dd;
+  color: #a13959;
+  box-shadow: inset 0 0 0 3px #fff2ec, inset 0 0 0 4px #dc9ead;
+}
+.title-group { position: relative; }
+.game-subtitle { padding-inline-start: 50px; margin-top: -4px; }
+.header-mic-pill, .settings-toggle-btn { min-width: 44px; min-height: 44px; }
+.interaction-menu-container {
+  border-radius: 0;
+  background: #fff9f4;
+  border-top: 3px double #d6a5b1;
+}
+.menu-nav-tabs { margin-inline: auto; max-width: 520px; }
+.menu-collapsed .menu-nav-tabs { margin-bottom: 0; }
+.menu-nav-tabs .nav-tab-btn {
+  max-width: none;
+  min-height: 44px;
+  border-radius: 24px;
+  background: #f9e9eb;
+  color: #714154;
+}
+.menu-nav-tabs .nav-tab-btn.active {
+  color: white;
+  background: #963855;
+  border-color: #89334e;
+}
+.action-btn { background: #fffdf9; border-color: #ead4cf; }
+.bottom-nav-bar {
+  position: absolute;
+  background: #fffaf6;
+  border-top-color: #dfbdc4;
+  backdrop-filter: none;
+}
+.bottom-nav-item { color: #795c66; }
+.bottom-nav-item.active .nav-icon-wrapper { width: 42px; background: #f5d7df; }
+.bottom-sheet-card, .wardrobe-inline .wardrobe-sheet {
+  background: linear-gradient(160deg, #fff7ee, #fffafa 58%, #fae6ec);
+}
+.wardrobe-category-pill.active, .lighting-pill.active,
+.onboarding-next-btn, .onboarding-finish-btn { background: #973951; color: white; }
+.chat-messages-stream { background: #fff7f2; }
+.chat-text-input { font-size: 16px; }
+.game-app-wrapper button:focus-visible { outline: 3px solid #7b284d; outline-offset: -3px; }
+
+@media (max-width: 450px) {
+  .game-title { gap: 3px; }
+  .game-subtitle { padding-inline-start: 47px; }
+  .action-buttons-grid .action-btn {
+    flex-direction: row;
+    gap: 4px;
+    min-height: 44px;
+  }
+  .action-btn .btn-icon-wrapper { margin: 0; }
+}
+@media (max-width: 360px) {
+  .header-mic-text { display: none; }
+  .header-mic-pill { justify-content: center; }
+}
+@media (min-width: 768px) and (min-height: 501px) {
+  .game-container { max-width: 900px; }
+  .game-header { padding-block: 8px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .header-content { min-height: 44px; }
+  .game-subtitle { display: none; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .tom-start-prompt-wrap {
+    position: static;
+    transform: none;
+    align-self: center;
+    flex: 0 0 auto;
+    padding-block: 4px;
+    animation: none;
+  }
+  .wardrobe-tabs-bar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px 8px;
+  }
+  .wardrobe-category-pill {
+    justify-content: center;
+    gap: 3px;
+    min-height: 44px;
+    padding: 4px 2px;
+  }
+  .wardrobe-item-title { white-space: normal; }
+}

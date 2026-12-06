@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Settings, Mic } from 'lucide-react';
+import { X, Settings, Mic, Heart } from 'lucide-react';
 import { soundManager } from '../utils/audioEffects';
 
 export default function Header({
@@ -55,7 +55,6 @@ export default function Header({
         <div className="title-group">
           <div className="title-row">
             <h1 className="game-title">
-              Annoying Ayush{' '}
               <button
                 type="button"
                 className={`heart-secret-btn ${heartBounce ? 'tapped' : ''}`}
@@ -63,8 +62,9 @@ export default function Header({
                 title="Tap my heart! 💖"
                 aria-label="Secret heart button"
               >
-                <span className="heart-pulse">💗</span>
+                <Heart size={21} fill="currentColor" aria-hidden="true" />
               </button>
+              Annoying Ayush
             </h1>
           </div>
           <p className="game-subtitle">
@@ -98,6 +98,7 @@ export default function Header({
             }}
             title={isListening ? 'Listening hands-free. Tap to pause.' : 'Voice repeat paused. Tap to enable.'}
             aria-label="Toggle continuous voice repeat"
+            aria-pressed={isListening}
           >
             <Mic size={13} className={isListening ? 'mic-pulse' : ''} />
             <span className="header-mic-text">{isListening ? 'Voice On' : 'Voice Off'}</span>

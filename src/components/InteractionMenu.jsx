@@ -94,6 +94,7 @@ export default function InteractionMenu({
               setIsCollapsed(false);
             }
           }}
+          aria-expanded={activeTab === 'play' && !isCollapsed}
           title={activeTab === 'play' && !isCollapsed ? "Tap to minimize menu" : "Play & Romance 💖"}
         >
           <Sparkles size={14} />
@@ -107,6 +108,7 @@ export default function InteractionMenu({
 
         <button
           type="button"
+          aria-pressed={activeTab === 'chat'}
           className={`nav-tab-btn ${activeTab === 'chat' ? 'active' : ''}`}
           onClick={() => {
             soundManager.playPop();

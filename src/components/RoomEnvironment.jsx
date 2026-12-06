@@ -2,6 +2,14 @@ import React, { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { getRoomThemeById } from '../utils/roomSettings';
 
+import StudioWindow from './StudioWindow';
+import { Shape } from 'three';
+
+const printHeart = new Shape();
+printHeart.moveTo(0, -0.13);
+printHeart.bezierCurveTo(-0.34, 0.09, -0.13, 0.26, 0, 0.12);
+printHeart.bezierCurveTo(0.13, 0.26, 0.34, 0.09, 0, -0.13);
+
 export default function RoomEnvironment({ themeId = 'studio', _lightingMode = 'day' }) {
   const starsRef = useRef();
   const theme = getRoomThemeById(themeId);
@@ -43,33 +51,30 @@ export default function RoomEnvironment({ themeId = 'studio', _lightingMode = 'd
       {themeId === 'studio' && (
         <group position={[0, 0, 0]}>
           {/* Wall Picture Frame: Cute Heart Art */}
-          <group position={[1.4, 0.9, -1.76]}>
+          <group position={[1.08, 0.98, -1.74]}>
             <mesh>
               <boxGeometry args={[0.7, 0.9, 0.03]} />
               <meshStandardMaterial color="#ffffff" roughness={0.3} />
             </mesh>
             <mesh position={[0, 0, 0.02]}>
               <planeGeometry args={[0.6, 0.8]} />
-              <meshStandardMaterial color="#ffcdd2" />
+              <meshStandardMaterial color="#f4d4bb" />
+            </mesh>
+            <mesh position={[0, 0, 0.027]}>
+              <shapeGeometry args={[printHeart]} />
+              <meshStandardMaterial color="#ae4f69" />
             </mesh>
           </group>
 
-          {/* Wall Floating Shelf */}
-          <group position={[-1.3, 0.8, -1.76]}>
-            <mesh position={[0, 0, 0.08]}>
-              <boxGeometry args={[0.9, 0.04, 0.22]} />
-              <meshStandardMaterial color="#d7ccc8" roughness={0.6} />
-            </mesh>
-            {/* Potted Tiny Succulent */}
-            <mesh position={[-0.25, 0.10, 0.08]}>
-              <cylinderGeometry args={[0.06, 0.05, 0.10, 12]} />
-              <meshStandardMaterial color="#b0bec5" />
-            </mesh>
-            <mesh position={[-0.25, 0.17, 0.08]}>
-              <sphereGeometry args={[0.06, 8, 8]} />
-              <meshStandardMaterial color="#81c784" />
-            </mesh>
-          </group>
+          <StudioWindow />
+          <mesh position={[0, -0.23, -1.77]}>
+            <boxGeometry args={[14, 1.16, 0.02]} />
+            <meshStandardMaterial color="#dfacb7" roughness={1} />
+          </mesh>
+          <mesh position={[0, 0.36, -1.75]}>
+            <boxGeometry args={[14, 0.035, 0.04]} />
+            <meshStandardMaterial color="#fff0dc" />
+          </mesh>
         </group>
       )}
 

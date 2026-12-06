@@ -9,10 +9,10 @@ export const ROOM_THEMES = [
     id: 'studio',
     name: 'Cozy Studio',
     price: 0,
-    description: 'Charming pastel studio with soft pink ambient lighting and podium.',
+    description: 'A rose-colored room with an arched garden window and a little heart print.',
     icon: '🛋️',
-    wallColor: '#fff0f5',
-    floorColor: '#ffe4e6',
+    wallColor: '#f3ced1',
+    floorColor: '#e5bdad',
     lighting: 'day'
   },
   {
