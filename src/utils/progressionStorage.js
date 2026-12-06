@@ -1,3 +1,5 @@
+import { normalizeWardrobe, WARDROBE_ITEMS } from './wardrobeData.js';
+
 /**
  * progressionStorage.js
  * 
@@ -30,33 +32,8 @@ export const INITIAL_PROGRESSION = {
     'cuddle'
   ],
   wardrobe: {
-    equipped: {
-      hat: 'hat_flower',
-      glasses: 'glasses_none',
-      costume: 'costume_none',
-      accessory: 'accessory_none'
-    },
-    owned: [
-      'hat_none',
-      'hat_flower',
-      'hat_crown',
-      'hat_party',
-      'hat_cap',
-      'hat_beanie',
-      'glasses_none',
-      'glasses_heart',
-      'glasses_cool',
-      'glasses_nerd',
-      'glasses_star',
-      'costume_none',
-      'costume_tuxedo',
-      'costume_pajamas',
-      'costume_traditional',
-      'accessory_none',
-      'accessory_bowtie',
-      'accessory_scarf',
-      'accessory_wings'
-    ]
+    equipped: normalizeWardrobe(),
+    owned: Object.values(WARDROBE_ITEMS).flat().map(item => item.id)
   },
   room: {
     currentTheme: 'studio',
@@ -115,11 +92,8 @@ export function loadProgression() {
       totalChatMessages: Number(parsed.totalChatMessages) || 0,
       unlockedEmotes: Array.isArray(parsed.unlockedEmotes) ? parsed.unlockedEmotes : [...INITIAL_PROGRESSION.unlockedEmotes],
       wardrobe: {
-        equipped: { ...INITIAL_PROGRESSION.wardrobe.equipped, ...(parsed.wardrobe?.equipped || {}) },
-        owned: Array.from(new Set([
-          ...INITIAL_PROGRESSION.wardrobe.owned,
-          ...(Array.isArray(parsed.wardrobe?.owned) ? parsed.wardrobe.owned : [])
-        ]))
+        equipped: normalizeWardrobe(parsed.wardrobe?.equipped),
+        owned: [...INITIAL_PROGRESSION.wardrobe.owned]
       },
       room: {
         currentTheme: parsed.room?.currentTheme || 'studio',

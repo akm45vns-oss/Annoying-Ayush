@@ -172,7 +172,7 @@ export default function AyushScene({
     >
       <Canvas
         shadows={graphicsQuality !== 'low'}
-        dpr={graphicsQuality === 'low' ? 1 : [1, graphicsQuality === 'balanced' ? 1.25 : 1.5]}
+        dpr={graphicsQuality === 'low' ? 1 : [1, graphicsQuality === 'balanced' ? 1.5 : 2]}
         // Camera positioned for prominent full-body framing (83% viewport height) with headroom above hair
         camera={{ position: [0, 0.38, 3.24], fov: 44 }}
         gl={{ 
@@ -180,7 +180,7 @@ export default function AyushScene({
           alpha: true,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.15
+          toneMappingExposure: 1.05
         }}
       >
         <FaceFocusedCameraController controlsRef={controlsRef} />
@@ -192,8 +192,8 @@ export default function AyushScene({
           position={preset.sunPosition}
           intensity={preset.sunIntensity}
           castShadow
-          shadow-mapSize-width={1024}
-          shadow-mapSize-height={1024}
+          shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : 1024}
+          shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : 1024}
           shadow-bias={-0.0001}
           color={preset.sunColor}
         />
@@ -201,9 +201,11 @@ export default function AyushScene({
         {/* Soft Portrait Face Key Light for vibrant, high-definition character rendering */}
         <directionalLight
           position={[0, 1.4, 2.2]}
-          intensity={0.65}
+          intensity={0.8}
           color="#fff8f2"
         />
+
+        <directionalLight position={[-2, 1, 2]} intensity={0.3} color="#e3efff" />
 
         {/* Soft Rim / Fill Light */}
         <pointLight position={[-2.5, 2, -1.8]} intensity={preset.rimIntensity} color={preset.rimColor} />

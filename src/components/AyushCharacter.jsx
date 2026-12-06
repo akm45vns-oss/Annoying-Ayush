@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { normalizeWardrobe, getWardrobeItemById } from '../utils/wardrobeData';
 
 /**
  * Procedural 3D Cartoon Ayush Character
@@ -11,7 +12,8 @@ export default function AyushCharacter({
   onTapPart = () => {},
   isHovered = false,
   setIsHovered = () => {},
-  talkingVolume = 0
+  talkingVolume = 0,
+  equippedWardrobe = {}
 }) {
   const groupRef = useRef();
   const headRef = useRef();
@@ -502,11 +504,12 @@ export default function AyushCharacter({
   const skinColor = '#ffdbac';
   const blushColor = '#ff7597';
   const hairColor = '#241c19';
-  const hoodieColor = '#b39ddb';
-  const hoodiePocketColor = '#9575cd';
-  const pantsColor = '#37474f';
-  const shoeWhite = '#fdfdfd';
-  const shoeAccent = '#ff4081';
+  const outfit = normalizeWardrobe(equippedWardrobe);
+  const hoodieColor = getWardrobeItemById(outfit.top).color;
+  const hoodiePocketColor = new THREE.Color(hoodieColor).multiplyScalar(0.8);
+  const pantsColor = getWardrobeItemById(outfit.pants).color;
+  const shoeWhite = getWardrobeItemById(outfit.shoes).color;
+  const shoeAccent = new THREE.Color(shoeWhite).multiplyScalar(0.75);
 
   return (
     <group 

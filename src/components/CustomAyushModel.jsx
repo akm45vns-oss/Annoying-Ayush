@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF, useAnimations } from '@react-three/drei';
 import * as THREE from 'three';
 import { SkeletonUtils } from 'three-stdlib';
-import WardrobeAccessories3D from './WardrobeAccessories3D';
+import { normalizeWardrobe, getWardrobeItemById } from '../utils/wardrobeData';
 
 /**
  * CustomAyushModel
@@ -177,22 +177,21 @@ export default function CustomAyushModel({
   // Outfit surfaces use the original skinned geometry, with independent fabrics
   // for the top, trousers and shoes. The rest-position coordinates follow the rig.
   useEffect(() => {
-    const outfit = equippedWardrobe?.costume || 'costume_none';
-    const styles = {
-      costume_tuxedo: ['#263448', '#182231', '#171717', 1],
-      costume_pajamas: ['#8ca9d5', '#566b9d', '#aabada', 2],
-      costume_traditional: ['#94334b', '#e5d5b4', '#805a36', 3]
-    };
-    const style = styles[outfit];
+    const outfit = normalizeWardrobe(equippedWardrobe);
+    const top = getWardrobeItemById(outfit.top);
+    const pants = getWardrobeItemById(outfit.pants);
+    const footwear = getWardrobeItemById(outfit.shoes);
     const materials = [];
     clonedScene.traverse(mesh => {
       if (!mesh.isMesh || !['avaturn_look_0', 'avaturn_shoes_0'].includes(mesh.name)) return;
-      if (!style) return;
+      if (mesh.name === 'avaturn_shoes_0' && outfit.shoes === 'shoes_original') return;
+      if (mesh.name === 'avaturn_look_0' && outfit.top === 'tshirt_original' && outfit.pants === 'pants_original') return;
+
       const original = mesh.material;
       const material = original.clone();
       const shoes = mesh.name === 'avaturn_shoes_0';
-      const [top, pants, footwear, pattern] = style;
-      const colors = [top, pants, footwear].map(color => new THREE.Color(color));
+      const pattern = top.pattern;
+      const colors = [top, pants, footwear].map(item => new THREE.Color(item.color));
       material.color.set('#ffffff');
       material.roughness = 0.82;
       material.metalness = 0;
@@ -209,16 +208,17 @@ export default function CustomAyushModel({
           vec3 p = garmentPosition;
           float shade = clamp(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
           float fabricLight = mix(0.64, 1.18, shade);
-          float upper = step(0.98, p.y);
+          float upper = max(step(0.98, p.y), step(0.28, abs(p.x)));
           vec3 fabric = mix(pantsFabric, topFabric, upper);
           ${shoes ? 'fabric = shoeFabric; float sole = 1.0 - step(0.025, p.y); fabric = mix(fabric, vec3(0.12), sole);' : ''}
-          ${!shoes && pattern === 1 ? 'float collar = step(1.36, p.y) * step(abs(p.x), (p.y - 1.36) * 0.55); fabric = mix(fabric, vec3(0.8), collar); float seam = 1.0 - smoothstep(0.008, 0.015, abs(p.x)); fabric *= 1.0 - 0.18 * seam * upper;' : ''}
-          ${!shoes && pattern === 2 ? 'float stripes = smoothstep(0.88, 0.96, cos(p.y * 105.0)); fabric = mix(fabric, fabric * 0.75, stripes * 0.6);' : ''}
-          ${!shoes && pattern === 3 ? 'float trim = 1.0 - smoothstep(0.008, 0.016, abs(p.x)); fabric = mix(fabric, vec3(0.67, 0.39, 0.10), trim * upper);' : ''}
-          diffuseColor.rgb = fabric * fabricLight;
+          ${!shoes && pattern === 1 ? 'float collar = step(1.36, p.y) * step(abs(p.x), (p.y - 1.36) * 0.55) * step(0.02, p.z); fabric = mix(fabric, vec3(0.8), collar); float seam = (1.0 - smoothstep(0.008, 0.015, abs(p.x))) * step(0.02, p.z); fabric *= 1.0 - 0.18 * seam * upper; float button = seam * step(0.97, cos((p.y - 1.02) * 85.0)) * upper; fabric = mix(fabric, vec3(0.65), button * 0.8);' : ''}
+          ${!shoes && pattern === 2 ? 'float check = max(smoothstep(0.65, 0.8, cos(p.y * 83.0)), smoothstep(0.65, 0.8, cos(p.x * 83.0))); fabric *= 1.0 - check * 0.22 * upper;' : ''}
+          ${!shoes && pattern === 3 ? 'float stripe = smoothstep(0.35, 0.55, cos(p.y * 90.0)); fabric *= 1.0 - stripe * 0.3 * upper;' : ''}
+          float original = ${shoes ? (outfit.shoes === 'shoes_original' ? '1.0' : '0.0') : 'mix(' + (outfit.pants === 'pants_original' ? '1.0' : '0.0') + ', ' + (outfit.top === 'tshirt_original' ? '1.0' : '0.0') + ', upper)'};
+          diffuseColor.rgb = mix(fabric * fabricLight, diffuseColor.rgb, original);
         `);
       };
-      material.customProgramCacheKey = () => 'outfit-' + outfit + (shoes ? '-shoes' : '-clothes');
+      material.customProgramCacheKey = () => JSON.stringify(outfit) + (shoes ? '-shoes' : '-clothes');
       mesh.material = material;
       materials.push({mesh, original, material});
     });
@@ -226,7 +226,7 @@ export default function CustomAyushModel({
       mesh.material = original;
       material.dispose();
     });
-  }, [clonedScene, equippedWardrobe?.costume]);
+  }, [clonedScene, equippedWardrobe]);
 
   // Setup animations if present
   const { actions, names } = useAnimations(animations, groupRef);
@@ -592,13 +592,7 @@ export default function CustomAyushModel({
       {/* The Rigged 3D Cloned Model */}
       <primitive ref={modelRef} object={clonedScene} />
 
-      {/* Synchronized 3D Wardrobe Accessories */}
-      <WardrobeAccessories3D 
-        equipped={equippedWardrobe} 
-        bones={bones}
-      />
-
-      {/* Invisible Interactive Hitboxes covering Head, Cheeks/Face, Torso, Belly, Hands, and Feet */}
+{/* Invisible Interactive Hitboxes covering Head, Cheeks/Face, Torso, Belly, Hands, and Feet */}
       {/* Head hitbox */}
       <mesh
         position={[0, 1.08, 0.04]}

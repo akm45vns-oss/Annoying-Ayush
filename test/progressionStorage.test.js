@@ -39,7 +39,9 @@ describe('Progression Storage & Free Companion System', () => {
     assert.equal(data.streak, 1);
     assert.equal(data.lastDailyClaim, null);
     assert.ok(Array.isArray(data.unlockedEmotes));
-    assert.ok(data.wardrobe.equipped.hat);
+    assert.ok(data.wardrobe.equipped.top);
+    assert.ok(data.wardrobe.equipped.pants);
+    assert.ok(data.wardrobe.equipped.shoes);
   });
 
   it('calculates XP required per level predictably', () => {

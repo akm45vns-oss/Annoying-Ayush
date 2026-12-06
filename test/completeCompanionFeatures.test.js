@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { WARDROBE_CATEGORIES, WARDROBE_ITEMS } from '../src/utils/wardrobeData.js';
+import { WARDROBE_CATEGORIES, WARDROBE_ITEMS, normalizeWardrobe } from '../src/utils/wardrobeData.js';
 import { ROOM_THEMES, LIGHTING_PRESETS, getRoomThemeById } from '../src/utils/roomSettings.js';
 
 describe('Complete Companion Features & 8 Mini-Games Verification', () => {
@@ -55,21 +55,20 @@ describe('Complete Companion Features & 8 Mini-Games Verification', () => {
     assert.equal(WARDROBE_CATEGORIES.length, 4);
     assert.deepEqual(
       WARDROBE_CATEGORIES.map((c) => c.id),
-      ['hats', 'glasses', 'costumes', 'accessories']
+      ['shirt', 'tshirt', 'pants', 'shoes']
     );
 
-    // Hats check
-    assert.ok(WARDROBE_ITEMS.hats.length >= 4);
-    assert.ok(WARDROBE_ITEMS.hats.some((h) => h.id === 'hat_crown'));
-    assert.ok(WARDROBE_ITEMS.hats.some((h) => h.id === 'hat_flower'));
+    for (const category of WARDROBE_CATEGORIES) {
+      assert.ok(WARDROBE_ITEMS[category.id].length >= 3);
+    }
+  });
 
-    // Glasses check
-    assert.ok(WARDROBE_ITEMS.glasses.length >= 3);
-    assert.ok(WARDROBE_ITEMS.glasses.some((g) => g.id === 'glasses_heart'));
-
-    // Costumes and Accessories
-    assert.ok(WARDROBE_ITEMS.costumes.length >= 3);
-    assert.ok(WARDROBE_ITEMS.accessories.length >= 3);
+  it('migrates old outfits and preserves independent clothing selections', () => {
+    const migrated = normalizeWardrobe({ costume: 'costume_tuxedo', hat: 'hat_crown' });
+    assert.deepEqual(migrated, { top: 'shirt_navy', pants: 'pants_black', shoes: 'shoes_black' });
+    const changed = normalizeWardrobe({ ...migrated, top: 'tshirt_black' });
+    assert.deepEqual(changed, { top: 'tshirt_black', pants: 'pants_black', shoes: 'shoes_black' });
+    assert.deepEqual(normalizeWardrobe({ top: 'pants_black' }), normalizeWardrobe());
   });
 
   it('verifies room themes and lighting presets', () => {

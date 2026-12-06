@@ -1,31 +1,8 @@
 import React, { useState } from 'react';
 import { X, Check, Sparkles, Dices } from 'lucide-react';
-import { WARDROBE_CATEGORIES, WARDROBE_ITEMS } from '../utils/wardrobeData';
+import { WARDROBE_CATEGORIES, WARDROBE_ITEMS, normalizeWardrobe } from '../utils/wardrobeData';
 import { saveProgression } from '../utils/progressionStorage';
 import { soundManager } from '../utils/audioEffects';
-
-const ITEM_COMMENTS = {
-  glasses_cool: "Lookin' cool with these shades! 😎",
-  glasses_heart: "Everything looks lovely with heart shades! 💖",
-  glasses_nerd: "Do I look smart and studious? 🤓",
-  glasses_star: "Disco star! Ready for the spotlight! ⭐",
-  glasses_visor: "Cyberpunk mode activated! 🥽",
-  glasses_none: "Looking straight into your eyes! 👀",
-  hat_crown: "All hail your pampered little prince! 👑",
-  hat_flower: "Aw, this cherry blossom is so sweet! 🌸",
-  hat_party: "Party time! Let's celebrate! 🎉",
-  hat_cap: "Street style! Ready to roll! 🧢",
-  hat_beanie: "Soft knit for cozy snuggles! 🧶",
-  hat_none: "My signature hairstyle! 💇‍♂️",
-  costume_tuxedo: "Ready for our romantic anniversary dinner! 🤵",
-  costume_pajamas: "Cozy blue for bedtime cuddles! ✨",
-  costume_traditional: "Maroon and cream for our special day! 🥻",
-  costume_none: "My original outfit! 👕",
-  accessory_bowtie: "Charming red bowtie on collar! 🎀",
-  accessory_scarf: "Warm hugs in fluffy scarf form! 🧣",
-  accessory_wings: "Cupid wings! Floating on love! 🪽",
-  accessory_none: "Clean and neat! ✨"
-};
 
 export default function WardrobePanel({
   isOpen,
@@ -34,23 +11,18 @@ export default function WardrobePanel({
   onUpdateProgression,
   onSpeechComment
 }) {
-  const [activeCategory, setActiveCategory] = useState('costumes');
+  const [activeCategory, setActiveCategory] = useState('shirt');
 
   if (!isOpen) return null;
 
-  const equipped = progression.wardrobe?.equipped || {};
-
-  const currentCategoryKey = activeCategory === 'hats' ? 'hat' :
-                            activeCategory === 'glasses' ? 'glasses' :
-                            activeCategory === 'costumes' ? 'costume' : 'accessory';
+  const equipped = normalizeWardrobe(progression.wardrobe?.equipped);
+  const currentCategoryKey = ['shirt', 'tshirt'].includes(activeCategory) ? 'top' : activeCategory;
 
   const items = WARDROBE_ITEMS[activeCategory] || [];
 
   const handleEquip = (categoryKey, itemId) => {
     soundManager.playPop();
-    const currentEquipped = equipped[categoryKey];
-    const defaultNoneId = `${categoryKey}_none`;
-    const newEquipped = currentEquipped === itemId ? defaultNoneId : itemId;
+    const newEquipped = itemId;
 
     const updated = {
       ...progression,
@@ -66,27 +38,18 @@ export default function WardrobePanel({
     onUpdateProgression(updated);
 
     if (onSpeechComment) {
-      const comment = ITEM_COMMENTS[newEquipped] || "How do I look? 🥰";
-      onSpeechComment(comment);
+      onSpeechComment("How do I look?");
     }
   };
 
   const handleRandomize = () => {
     soundManager.playPop();
-    const categories = ['hats', 'glasses', 'costumes', 'accessories'];
-    const newEquipped = { ...equipped };
-
-    categories.forEach((cat) => {
-      const catItems = WARDROBE_ITEMS[cat] || [];
-      if (catItems.length > 0) {
-        const randIndex = Math.floor(Math.random() * catItems.length);
-        const randItem = catItems[randIndex];
-        const key = cat === 'hats' ? 'hat' :
-                    cat === 'glasses' ? 'glasses' :
-                    cat === 'costumes' ? 'costume' : 'accessory';
-        newEquipped[key] = randItem.id;
-      }
-    });
+    const randomItem = items => items[Math.floor(Math.random() * items.length)].id;
+    const newEquipped = {
+      top: randomItem([...WARDROBE_ITEMS.shirt, ...WARDROBE_ITEMS.tshirt]),
+      pants: randomItem(WARDROBE_ITEMS.pants),
+      shoes: randomItem(WARDROBE_ITEMS.shoes)
+    };
 
     const updated = {
       ...progression,
