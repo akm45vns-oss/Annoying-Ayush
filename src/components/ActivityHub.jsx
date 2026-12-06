@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { X, Play } from 'lucide-react';
 import { soundManager } from '../utils/audioEffects';
-import { recordMiniGameCompleted } from '../utils/progressionStorage';
 import TapChallengeGame from './activities/TapChallengeGame';
 import MemoryMatchGame from './activities/MemoryMatchGame';
 import ReactionTestGame from './activities/ReactionTestGame';
@@ -18,7 +17,7 @@ const ACTIVITIES_LIST = [
     desc: 'Rapid tap popping targets before the clock runs out!',
     icon: '🎯',
     color: '#ff4081',
-    reward: '💖 Affection & XP'
+
   },
   {
     id: 'memory_match',
@@ -26,7 +25,7 @@ const ACTIVITIES_LIST = [
     desc: 'Match adorable pairs of cute companion emojis.',
     icon: '🧠',
     color: '#7c4dff',
-    reward: '💖 Affection & XP'
+
   },
   {
     id: 'reaction_test',
@@ -34,7 +33,7 @@ const ACTIVITIES_LIST = [
     desc: 'Test your lightning reflexes when Ayush signals green!',
     icon: '⚡',
     color: '#00e676',
-    reward: '💖 Affection & XP'
+
   },
   {
     id: 'dance_copy',
@@ -42,7 +41,7 @@ const ACTIVITIES_LIST = [
     desc: 'Repeat Ayush’s groovy dance sequence in rhythm!',
     icon: '🕺',
     color: '#e040fb',
-    reward: '💖 Affection & XP'
+
   },
   {
     id: 'bubble_pop',
@@ -50,7 +49,7 @@ const ACTIVITIES_LIST = [
     desc: 'Pop floating rainbow bubbles drifting through the room.',
     icon: '🫧',
     color: '#00b0ff',
-    reward: '💖 Affection & XP'
+
   },
   {
     id: 'rps',
@@ -58,7 +57,7 @@ const ACTIVITIES_LIST = [
     desc: 'Play the timeless duel of hands with Ayush!',
     icon: '✌️',
     color: '#ff9100',
-    reward: '💖 Affection & XP'
+
   },
   {
     id: 'guess_sound',
@@ -66,7 +65,7 @@ const ACTIVITIES_LIST = [
     desc: 'Listen closely and guess what sound Ayush just made!',
     icon: '🎵',
     color: '#ff007f',
-    reward: '💖 Affection & XP'
+
   },
   {
     id: 'quick_quiz',
@@ -74,15 +73,13 @@ const ACTIVITIES_LIST = [
     desc: 'Fun couple trivia and questions about your companion!',
     icon: '❓',
     color: '#26c6da',
-    reward: '💖 Affection & XP'
+
   }
 ];
 
 export default function ActivityHub({
   isOpen,
   onClose,
-  progression,
-  onUpdateProgression,
   gfName = 'Babe',
   ayushName = 'Ayush'
 }) {
@@ -95,10 +92,8 @@ export default function ActivityHub({
     setActiveGameId(gameId);
   };
 
-  const handleFinishGame = (score) => {
+  const handleFinishGame = () => {
     soundManager.playFanfare();
-    const { updated } = recordMiniGameCompleted(progression, score);
-    onUpdateProgression(updated);
     setActiveGameId(null);
   };
 
@@ -118,7 +113,7 @@ export default function ActivityHub({
             <div className="sheet-header">
               <div className="sheet-title-group">
                 <h2 className="sheet-title">Mini-Games & Fun 🎮</h2>
-                <p className="sheet-subtitle">Earn coins & affection by playing with {ayushName}!</p>
+                <p className="sheet-subtitle">Play with {ayushName}!</p>
               </div>
               <button 
                 type="button" 
@@ -139,7 +134,6 @@ export default function ActivityHub({
                   <div className="activity-info">
                     <h4 className="activity-name">{act.title}</h4>
                     <p className="activity-desc">{act.desc}</p>
-                    <span className="activity-reward">🪙 {act.reward}</span>
                   </div>
                   <button
                     type="button"

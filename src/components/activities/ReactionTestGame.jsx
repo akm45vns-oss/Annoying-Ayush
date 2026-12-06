@@ -114,10 +114,6 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
               <p className="summary-score">
                 {reactionTime < 280 ? 'Lightning reflexes! ⚡' : 'Great timing! 💕'}
               </p>
-              <div className="summary-rewards">
-                <span>💖 +10% Affection</span>
-                <span>⭐ +40 XP</span>
-              </div>
               <button 
                 type="button" 
                 className="claim-reward-btn"

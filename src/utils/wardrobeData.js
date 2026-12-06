@@ -130,37 +130,37 @@ export const WARDROBE_ITEMS = {
   costumes: [
     {
       id: 'costume_none',
-      name: 'Pastel Hoodie',
+      name: 'Original Outfit',
       category: 'costumes',
       price: 0,
-      description: 'Cozy oversized',
+      description: 'Original top, trousers & shoes',
       icon: '👕',
       color: '#f8bbd0'
     },
     {
       id: 'costume_tuxedo',
-      name: 'Date Night Tux',
+      name: 'Evening Style',
       category: 'costumes',
       price: 0,
-      description: 'Dapper dinner',
+      description: 'Navy top, dark trousers & shoes',
       icon: '🤵',
       color: '#1a1a24'
     },
     {
       id: 'costume_pajamas',
-      name: 'Star Pajamas',
+      name: 'Cozy Blue',
       category: 'costumes',
       price: 0,
-      description: 'Midnight silk',
+      description: 'Striped top, blue trousers & shoes',
       icon: '✨',
       color: '#3949ab'
     },
     {
       id: 'costume_traditional',
-      name: 'Royal Kurta',
+      name: 'Festive Maroon',
       category: 'costumes',
       price: 0,
-      description: 'Gold collar',
+      description: 'Maroon top, cream trousers & brown shoes',
       icon: '🥻',
       color: '#c2185b'
     }

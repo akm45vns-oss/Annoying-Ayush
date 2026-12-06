@@ -121,10 +121,6 @@ export default function DanceCopyGame({ onFinish, onClose, gfName = 'Babe', ayus
             <div className="summary-trophy">🕺</div>
             <h3 className="summary-title">Awesome Dancing!</h3>
             <p className="summary-score">You reached Round {round}, {gfName}! ✨</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +{round * 20} XP</span>
-            </div>
             <button 
               type="button" 
               className="claim-reward-btn"

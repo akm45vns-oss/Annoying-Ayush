@@ -116,10 +116,10 @@ export default function CustomAyushModel({
     const lf = clone.getObjectByName('LeftForeArm');
     const rf = clone.getObjectByName('RightForeArm');
     const hd = clone.getObjectByName('Head');
-    if (la) la.rotation.set(1.30, 0.15, -0.05);
-    if (ra) ra.rotation.set(1.30, -0.15, 0.05);
-    if (lf) lf.rotation.set(0.35, 0, 0);
-    if (rf) rf.rotation.set(0.35, 0, 0);
+    if (la) la.rotation.set(1.42, 0.08, -0.04);
+    if (ra) ra.rotation.set(1.40, -0.10, 0.04);
+    if (lf) lf.rotation.set(0.20, 0, 0);
+    if (rf) rf.rotation.set(0.20, 0, 0);
     if (hd) hd.rotation.set(0.03, 0.02, 0.02);
 
     return clone;
@@ -136,26 +136,27 @@ export default function CustomAyushModel({
         if (name === 'Head' || name.toLowerCase().includes('head')) b.head = child;
         else if (name === 'Jaw' || name.toLowerCase().includes('jaw')) b.jaw = child;
         else if (name === 'Neck' || name.toLowerCase().includes('neck')) b.neck = child;
-        else if (name.includes('Spine') || name === 'Chest' || name.toLowerCase().includes('chest')) b.spine = child;
+        else if (name === 'Spine2' || name === 'Chest') b.spine = child;
         else if (name === 'LeftShoulder' || name.toLowerCase().includes('leftshoulder')) b.leftShoulder = child;
         else if (name === 'RightShoulder' || name.toLowerCase().includes('rightshoulder')) b.rightShoulder = child;
         else if (name === 'LeftArm' || name.toLowerCase().includes('leftarm')) b.leftArm = child;
         else if (name === 'RightArm' || name.toLowerCase().includes('rightarm')) b.rightArm = child;
         else if (name === 'LeftForeArm' || name === 'LeftElbow' || name.toLowerCase().includes('leftforearm')) b.leftForeArm = child;
         else if (name === 'RightForeArm' || name === 'RightElbow' || name.toLowerCase().includes('rightforearm')) b.rightForeArm = child;
-        else if (name === 'LeftHand' || name === 'LeftWrist' || name.toLowerCase().includes('lefthand')) b.leftHand = child;
-        else if (name === 'RightHand' || name === 'RightWrist' || name.toLowerCase().includes('righthand')) b.rightHand = child;
+        else if (name === 'LeftHand' || name === 'LeftWrist' || name.toLowerCase() === 'lefthand') b.leftHand = child;
+        else if (name === 'RightHand' || name === 'RightWrist' || name.toLowerCase() === 'righthand') b.rightHand = child;
         else if (name === 'Hips' || name.toLowerCase().includes('hips')) b.hips = child;
       }
     });
 
     // Establish resting natural arm pose
-    if (b.leftArm) b.leftArm.rotation.set(1.30, 0.15, -0.05);
-    if (b.rightArm) b.rightArm.rotation.set(1.30, -0.15, 0.05);
-    if (b.leftForeArm) b.leftForeArm.rotation.set(0.35, 0, 0);
-    if (b.rightForeArm) b.rightForeArm.rotation.set(0.35, 0, 0);
+    if (b.leftArm) b.leftArm.rotation.set(1.42, 0.08, -0.04);
+    if (b.rightArm) b.rightArm.rotation.set(1.40, -0.10, 0.04);
+    if (b.leftForeArm) b.leftForeArm.rotation.set(0.20, 0, 0);
+    if (b.rightForeArm) b.rightForeArm.rotation.set(0.20, 0, 0);
     if (b.head) b.head.rotation.set(0.03, 0.02, 0.02);
 
+    b.spineRest = b.spine?.rotation.clone();
     return b;
   }, [clonedScene]);
 
@@ -173,73 +174,57 @@ export default function CustomAyushModel({
     morphMeshesRef.current = morphs;
   }, [clonedScene, bones]);
 
-  // Apply outfit / costume materials dynamically based on equippedWardrobe.costume
+  // Outfit surfaces use the original skinned geometry, with independent fabrics
+  // for the top, trousers and shoes. The rest-position coordinates follow the rig.
   useEffect(() => {
-    if (!clonedScene) return;
-
-    const costumeId = equippedWardrobe?.costume || 'costume_none';
-
-    clonedScene.traverse((child) => {
-      if (child.isMesh) {
-        // Handle clothing: avaturn_look_0
-        if (child.name === 'avaturn_look_0' || child.material?.name === 'avaturn_look_0_material') {
-          if (!child.userData.isCostumeCloned) {
-            child.material = child.material.clone();
-            child.userData.isCostumeCloned = true;
-          }
-          const mat = child.material;
-
-          if (costumeId === 'costume_tuxedo') {
-            // Elegant Midnight Charcoal Tuxedo (rich, realistic matte woven wool fabric)
-            mat.color.set('#202430');
-            mat.roughness = 0.80;
-            mat.metalness = 0.04;
-          } else if (costumeId === 'costume_pajamas') {
-            // Soft Cozy Pastel Blue / Lavender Star Pajamas
-            mat.color.set('#6b8bc2');
-            mat.roughness = 0.90;
-            mat.metalness = 0.0;
-          } else if (costumeId === 'costume_traditional') {
-            // Royal Rich Maroon / Crimson Kurta
-            mat.color.set('#8e1538');
-            mat.roughness = 0.68;
-            mat.metalness = 0.12;
-          } else {
-            // Default pastel hoodie & denims
-            mat.color.set('#ffffff');
-            mat.roughness = 0.82;
-            mat.metalness = 0.0;
-          }
-          mat.needsUpdate = true;
-        }
-
-        // Handle shoes: avaturn_shoes_0
-        if (child.name === 'avaturn_shoes_0' || child.material?.name === 'avaturn_shoes_0_material') {
-          if (!child.userData.isCostumeCloned) {
-            child.material = child.material.clone();
-            child.userData.isCostumeCloned = true;
-          }
-          const mat = child.material;
-          if (costumeId === 'costume_tuxedo') {
-            mat.color.set('#1a1a1a');
-            mat.roughness = 0.42;
-            mat.metalness = 0.25;
-          } else if (costumeId === 'costume_pajamas') {
-            mat.color.set('#5c6bc0');
-            mat.roughness = 0.92;
-            mat.metalness = 0.0;
-          } else if (costumeId === 'costume_traditional') {
-            mat.color.set('#c5a059');
-            mat.roughness = 0.50;
-            mat.metalness = 0.25;
-          } else {
-            mat.color.set('#ffffff');
-            mat.roughness = 0.85;
-            mat.metalness = 0.0;
-          }
-          mat.needsUpdate = true;
-        }
-      }
+    const outfit = equippedWardrobe?.costume || 'costume_none';
+    const styles = {
+      costume_tuxedo: ['#263448', '#182231', '#171717', 1],
+      costume_pajamas: ['#8ca9d5', '#566b9d', '#aabada', 2],
+      costume_traditional: ['#94334b', '#e5d5b4', '#805a36', 3]
+    };
+    const style = styles[outfit];
+    const materials = [];
+    clonedScene.traverse(mesh => {
+      if (!mesh.isMesh || !['avaturn_look_0', 'avaturn_shoes_0'].includes(mesh.name)) return;
+      if (!style) return;
+      const original = mesh.material;
+      const material = original.clone();
+      const shoes = mesh.name === 'avaturn_shoes_0';
+      const [top, pants, footwear, pattern] = style;
+      const colors = [top, pants, footwear].map(color => new THREE.Color(color));
+      material.color.set('#ffffff');
+      material.roughness = 0.82;
+      material.metalness = 0;
+      material.onBeforeCompile = shader => {
+        shader.uniforms.topFabric = { value: colors[0] };
+        shader.uniforms.pantsFabric = { value: colors[1] };
+        shader.uniforms.shoeFabric = { value: colors[2] };
+        shader.vertexShader = 'varying vec3 garmentPosition;\n' + shader.vertexShader;
+        shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+          '#include <begin_vertex>\n garmentPosition = position;');
+        shader.fragmentShader = 'varying vec3 garmentPosition; uniform vec3 topFabric; uniform vec3 pantsFabric; uniform vec3 shoeFabric;\n' + shader.fragmentShader;
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `
+          #include <map_fragment>
+          vec3 p = garmentPosition;
+          float shade = clamp(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)), 0.0, 1.0);
+          float fabricLight = mix(0.64, 1.18, shade);
+          float upper = step(0.98, p.y);
+          vec3 fabric = mix(pantsFabric, topFabric, upper);
+          ${shoes ? 'fabric = shoeFabric; float sole = 1.0 - step(0.025, p.y); fabric = mix(fabric, vec3(0.12), sole);' : ''}
+          ${!shoes && pattern === 1 ? 'float collar = step(1.36, p.y) * step(abs(p.x), (p.y - 1.36) * 0.55); fabric = mix(fabric, vec3(0.8), collar); float seam = 1.0 - smoothstep(0.008, 0.015, abs(p.x)); fabric *= 1.0 - 0.18 * seam * upper;' : ''}
+          ${!shoes && pattern === 2 ? 'float stripes = smoothstep(0.88, 0.96, cos(p.y * 105.0)); fabric = mix(fabric, fabric * 0.75, stripes * 0.6);' : ''}
+          ${!shoes && pattern === 3 ? 'float trim = 1.0 - smoothstep(0.008, 0.016, abs(p.x)); fabric = mix(fabric, vec3(0.67, 0.39, 0.10), trim * upper);' : ''}
+          diffuseColor.rgb = fabric * fabricLight;
+        `);
+      };
+      material.customProgramCacheKey = () => 'outfit-' + outfit + (shoes ? '-shoes' : '-clothes');
+      mesh.material = material;
+      materials.push({mesh, original, material});
+    });
+    return () => materials.forEach(({mesh, original, material}) => {
+      mesh.material = original;
+      material.dispose();
     });
   }, [clonedScene, equippedWardrobe?.costume]);
 
@@ -254,7 +239,7 @@ export default function CustomAyushModel({
     if (currentAction === 'dance') {
       const activeClip = actions['WalkAndTalk'] || actions[names[0]];
       if (activeClip) {
-        activeClip.setEffectiveTimeScale(1.3);
+        activeClip.setEffectiveTimeScale(0.9);
         activeClip.reset().fadeIn(0.25).play();
       }
       return () => {
@@ -401,9 +386,9 @@ export default function CustomAyushModel({
       let targetHeadRotZ = 0.02; // sweet romantic tilt
 
       if (talkingVolume > 0.05 || currentAction === 'talking') {
-        const speechBeat = Math.sin(t * 12);
+        const speechBeat = Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7));
         targetHeadRotX = 0.03 + speechBeat * 0.04;
-        targetHeadRotY = Math.sin(t * 4) * 0.04;
+        targetHeadRotY = Math.sin(t * 0.9) * 0.025;
       } else if (currentAction === 'kiss') {
         targetHeadRotX = -0.04;
         targetHeadRotY = 0.03;
@@ -416,7 +401,7 @@ export default function CustomAyushModel({
         targetHeadRotY = 0.04;
         targetHeadRotZ = 0.06;
       } else if (currentAction === 'laugh') {
-        const giggle = Math.sin(t * 14) * 0.03;
+        const giggle = Math.sin(t * 4) * 0.03;
         targetHeadRotX = -0.06 + giggle;
       } else if (currentAction === 'surprised') {
         targetHeadRotX = -0.08;
@@ -428,7 +413,7 @@ export default function CustomAyushModel({
         targetHeadRotY = 0;
         targetHeadRotZ = 0.04;
       } else if (currentAction === 'celebrating') {
-        targetHeadRotX = -0.12 + Math.sin(t * 12) * 0.04;
+        targetHeadRotX = -0.12 + Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7)) * 0.04;
         targetHeadRotY = 0;
       } else if (currentAction === 'thinking') {
         targetHeadRotX = -0.06;
@@ -445,8 +430,8 @@ export default function CustomAyushModel({
         targetHeadRotX = 0.06;
         targetHeadRotY = 0;
       } else if (currentAction === 'hurt_comical') {
-        targetHeadRotX = -0.08 + Math.sin(t * 18) * 0.06;
-        targetHeadRotY = Math.cos(t * 18) * 0.06;
+        targetHeadRotX = -0.08 + Math.sin(t * 4) * 0.06;
+        targetHeadRotY = Math.cos(t * 4) * 0.06;
       }
 
       bones.head.rotation.x = THREE.MathUtils.damp(bones.head.rotation.x, targetHeadRotX, 8, delta);
@@ -463,19 +448,18 @@ export default function CustomAyushModel({
     // Procedural Arms/Body when no baked animation clip is actively playing (natural relaxed standing idle)
     if (!isClipRunning && bones.leftArm && bones.rightArm) {
       // Natural resting arm pose:
-      // Rotating X by 1.30 rad lowers arms from horizontal T-pose down beside hips (hand Y = 1.006, hip Y = 0.967).
-      // Rotating ForeArm X by 0.35 rad provides a natural 20-deg elbow bend.
+      // Relax shoulders and keep a slight, asymmetric elbow bend.
       // Rotating Y by +/-0.15 angles hands naturally toward hips.
       // Note: Clavicles (LeftShoulder/RightShoulder) stay at natural bind orientation and are never zeroed.
-      let targetLeftArmX = 1.30;
-      let targetRightArmX = 1.30;
-      let targetLeftArmY = 0.15;
-      let targetRightArmY = -0.15;
+      let targetLeftArmX = 1.42;
+      let targetRightArmX = 1.40;
+      let targetLeftArmY = 0.08;
+      let targetRightArmY = -0.10;
       let targetLeftArmZ = -0.05;
       let targetRightArmZ = 0.05;
 
-      let targetLeftForeArmX = 0.35;
-      let targetRightForeArmX = 0.35;
+      let targetLeftForeArmX = 0.20;
+      let targetRightForeArmX = 0.22;
 
       const idleArmSway = Math.sin(t * 1.2) * 0.015;
       const breathe = Math.sin(t * 2.2) * 0.03;
@@ -485,11 +469,11 @@ export default function CustomAyushModel({
 
       if (talkingVolume > 0.05 || currentAction === 'talking') {
         // Conversational gesture: gentle right arm gesture, left arm resting beside hip
-        const speechBeat = Math.sin(t * 12);
-        targetRightArmX = 1.05 + speechBeat * 0.06;
+        const speechBeat = Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7));
+        targetRightArmX = 1.32 - Math.min(0.19, talkingVolume * 0.22) + speechBeat * 0.025;
         targetRightArmY = -0.15;
         targetRightArmZ = 0.05;
-        targetRightForeArmX = 0.55 + speechBeat * 0.10;
+        targetRightForeArmX = 0.30 + talkingVolume * 0.16 + speechBeat * 0.035;
       } else if (currentAction === 'kiss') {
         // Affectionate kiss: right hand gently rises towards chin/lips
         targetRightArmX = 0.65;
@@ -514,7 +498,7 @@ export default function CustomAyushModel({
         targetRightForeArmX = 0.85;
       } else if (currentAction === 'laugh') {
         // Cheerful romantic laugh: gentle torso giggle, arms relaxed with tiny bounce
-        const giggle = Math.sin(t * 15) * 0.03;
+        const giggle = Math.sin(t * 5) * 0.03;
         targetLeftArmX = 1.28 + giggle;
         targetRightArmX = 1.28 + giggle;
         targetLeftForeArmX = 0.38;
@@ -555,12 +539,12 @@ export default function CustomAyushModel({
         targetRightForeArmX = 0.90;
       } else if (currentAction === 'eating') {
         // Right hand to mouth rhythm
-        const chew = Math.sin(t * 10) * 0.08;
+        const chew = Math.sin(t * 3) * 0.05;
         targetRightArmX = 0.55 + chew;
         targetRightForeArmX = 1.35;
       } else if (currentAction === 'wave') {
         // Wave right hand
-        const waveSway = Math.sin(t * 14) * 0.25;
+        const waveSway = Math.sin(t * 4) * 0.25;
         targetRightArmX = 0.40;
         targetRightArmY = -0.30;
         targetRightArmZ = waveSway;
@@ -589,15 +573,14 @@ export default function CustomAyushModel({
       }
 
       if (bones.spine) {
-        bones.spine.rotation.x = THREE.MathUtils.damp(bones.spine.rotation.x, breathe * 0.3, 6, delta);
+        bones.spine.rotation.z = THREE.MathUtils.damp(bones.spine.rotation.z, bones.spineRest.z + Math.sin(t * 0.54) * 0.018, 3, delta);
+        bones.spine.rotation.y = THREE.MathUtils.damp(bones.spine.rotation.y, bones.spineRest.y + Math.sin(t * 0.81 + 0.7) * 0.025, 3, delta);
+        bones.spine.rotation.x = THREE.MathUtils.damp(bones.spine.rotation.x, bones.spineRest.x + breathe * 0.5, 3, delta);
       }
     }
 
-    // 4. Subtle Base Stage Breathing (when standing idle)
-    if (groupRef.current && !isClipRunning) {
-      const breathe = Math.sin(t * 2.2) * 0.015;
-      groupRef.current.position.y = breathe;
-    }
+    // Keep the feet planted; breathing and weight shifts happen in the torso.
+    if (groupRef.current) groupRef.current.position.y = 0;
   });
 
   return (

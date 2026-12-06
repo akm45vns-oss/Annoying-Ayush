@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, Check, Sparkles, Dices } from 'lucide-react';
 import { WARDROBE_CATEGORIES, WARDROBE_ITEMS } from '../utils/wardrobeData';
 import { saveProgression } from '../utils/progressionStorage';
@@ -18,9 +18,9 @@ const ITEM_COMMENTS = {
   hat_beanie: "Soft knit for cozy snuggles! 🧶",
   hat_none: "My signature hairstyle! 💇‍♂️",
   costume_tuxedo: "Ready for our romantic anniversary dinner! 🤵",
-  costume_pajamas: "Star pajamas for cozy bedtime cuddles! ✨",
-  costume_traditional: "Royal silk kurta for my favorite girl! 🥻",
-  costume_none: "Cozy oversized pastel hoodie! 👕",
+  costume_pajamas: "Cozy blue for bedtime cuddles! ✨",
+  costume_traditional: "Maroon and cream for our special day! 🥻",
+  costume_none: "My original outfit! 👕",
   accessory_bowtie: "Charming red bowtie on collar! 🎀",
   accessory_scarf: "Warm hugs in fluffy scarf form! 🧣",
   accessory_wings: "Cupid wings! Floating on love! 🪽",
@@ -34,16 +34,7 @@ export default function WardrobePanel({
   onUpdateProgression,
   onSpeechComment
 }) {
-  const [activeCategory, setActiveCategory] = useState('glasses');
-
-  // Initial wardrobe greeting when opening
-  useEffect(() => {
-    if (isOpen && onSpeechComment) {
-      const equippedGlasses = progression.wardrobe?.equipped?.glasses || 'glasses_cool';
-      const initialComment = ITEM_COMMENTS[equippedGlasses] || "Lookin' cool with these shades! 😎";
-      onSpeechComment(initialComment);
-    }
-  }, [isOpen, onSpeechComment, progression.wardrobe?.equipped?.glasses]);
+  const [activeCategory, setActiveCategory] = useState('costumes');
 
   if (!isOpen) return null;
 
@@ -120,22 +111,14 @@ export default function WardrobePanel({
     onClose();
   };
 
-  const diamondCount = progression.lovePoints || 2450;
 
   return (
-    <div className="wardrobe-backdrop-overlay">
-      {/* Invisible dismiss area in top half so Ayush is completely interactive & visible */}
-      <div 
-        className="wardrobe-top-dismiss-area" 
-        onClick={onClose} 
-        aria-label="Close wardrobe backdrop" 
-      />
-
-      <div 
+    <div className="wardrobe-inline">
+      <div
         className="wardrobe-sheet"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-label="Ayush's Wardrobe"
       >
         <div className="wardrobe-sheet-handle" />
@@ -144,10 +127,6 @@ export default function WardrobePanel({
         <div className="wardrobe-header">
           <div className="wardrobe-title-wrap">
             <h2 className="wardrobe-title">Ayush's Wardrobe 👗</h2>
-            <div className="wardrobe-unlocked-badge">
-              <Sparkles size={13} className="sparkle-icon" />
-              <span>100% Free & Unlocked</span>
-            </div>
           </div>
           <button 
             type="button" 
@@ -223,10 +202,6 @@ export default function WardrobePanel({
 
         {/* Bottom Action Footer Bar */}
         <div className="wardrobe-footer-bar">
-          <div className="wardrobe-diamonds-pill" title="Love Points">
-            <span className="diamonds-gem">💎</span>
-            <span className="diamonds-value">{diamondCount.toLocaleString()}</span>
-          </div>
 
           <button
             type="button"

@@ -111,10 +111,6 @@ export default function TapChallengeGame({ onFinish, onClose, gfName = 'Babe' })
             <div className="summary-trophy">🏆</div>
             <h3 className="summary-title">Time's Up, {gfName}!</h3>
             <p className="summary-score">Final Score: <strong>{score}</strong> pts</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +{35 + Math.floor(score / 10)} XP</span>
-            </div>
             <button 
               type="button" 
               className="claim-reward-btn"

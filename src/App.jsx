@@ -11,7 +11,6 @@ import WardrobePanel from './components/WardrobePanel';
 import ActivityHub from './components/ActivityHub';
 import RoomPanel from './components/RoomPanel';
 import ProfilePanel from './components/ProfilePanel';
-import DailyRewardModal from './components/DailyRewardModal';
 import OnboardingModal from './components/OnboardingModal';
 import InstallModal from './components/InstallModal';
 import { soundManager } from './utils/audioEffects';
@@ -38,9 +37,7 @@ import {
   DEFAULT_SETTINGS
 } from './utils/romanticSettings';
 import {
-  loadProgression,
-  canClaimDailyReward,
-  recordInteraction
+  loadProgression
 } from './utils/progressionStorage';
 import { clearChatHistory } from './utils/chatStorage';
 
@@ -50,7 +47,6 @@ export default function App() {
   const [unlocks, setUnlocks] = useState(() => loadUnlocks());
   const [progression, setProgression] = useState(() => loadProgression());
   const [activeNav, setActiveNav] = useState('home'); // 'home' | 'wardrobe' | 'activities' | 'room' | 'profile'
-  const [isDailyRewardOpen, setIsDailyRewardOpen] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => !settings.tutorialCompleted);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -71,7 +67,7 @@ export default function App() {
 
   // Milestone 3 & 4: Voice repeat state (authoritative Talking Tom lifecycle)
   const [activeTab, setActiveTab] = useState('play'); // 'play' | 'chat'
-  const repeatBlocked = activeTab === 'chat' || activeNav !== 'home' || isSettingsOpen || isOnboardingOpen || isInstallModalOpen || isDailyRewardOpen || isSecretLetterOpen;
+  const repeatBlocked = activeTab === 'chat' || activeNav !== 'home' || isSettingsOpen || isOnboardingOpen || isInstallModalOpen || isSecretLetterOpen;
   const [talkingVolume, setTalkingVolume] = useState(0);
   const [listeningState, setListeningState] = useState(() => talkingTomController.state);
   const [micErrorMessage, setMicErrorMessage] = useState('');
@@ -612,8 +608,6 @@ export default function App() {
       scheduleReturnToIdle(2500);
     }
 
-    // Award interaction progression
-    setProgression((p) => recordInteraction(p));
   }, [
     getNextDialogue,
     handleAnnoyanceTap,
@@ -630,7 +624,6 @@ export default function App() {
   const handleSwipe = useCallback((direction) => {
     interruptVoiceIfPlaying();
     soundManager.playPop();
-    setProgression((p) => recordInteraction(p));
     if (direction === 'left') {
       setCurrentAction('surprised');
       showSpeech(formatDialogue("Whoa! Dodged left like a ninja! 💨✨", settings.gfName, settings.ayushName), 2600);
@@ -646,7 +639,6 @@ export default function App() {
   const handleDoubleTap = useCallback(() => {
     interruptVoiceIfPlaying();
     soundManager.playKiss();
-    setProgression((p) => recordInteraction(p));
     if (settings.floatingEffectsEnabled) {
       setHeartBurst((b) => b + 2);
     }
@@ -659,7 +651,6 @@ export default function App() {
   const handleTriggerEmote = useCallback((emoteId) => {
     interruptVoiceIfPlaying();
     soundManager.playPop();
-    setProgression((p) => recordInteraction(p));
     setCurrentAction(emoteId);
     scheduleReturnToIdle(3200);
   }, [interruptVoiceIfPlaying, scheduleReturnToIdle]);
@@ -779,7 +770,7 @@ export default function App() {
 
   return (
     <div className="game-app-wrapper">
-      <main className="game-container">
+      <main className={`game-container ${activeNav === 'wardrobe' ? 'wardrobe-open' : ''}`}>
         <Header 
           onOpenSettings={() => setIsSettingsOpen(true)}
           onOpenChat={() => setActiveTab('chat')}
@@ -789,10 +780,6 @@ export default function App() {
           ayushName={settings.ayushName}
           isListening={isListening}
           onToggleListening={handleToggleListening}
-          level={progression.level}
-          isDailyClaimable={canClaimDailyReward(progression.lastDailyClaim)}
-          onOpenDailyReward={() => setIsDailyRewardOpen(true)}
-          onOpenProfile={() => setActiveNav('profile')}
           onOpenInstall={handleInstallApp}
         />
 
@@ -830,7 +817,7 @@ export default function App() {
           />
 
           {/* Hands-free listening status & toggle */}
-          {activeTab !== 'chat' && (
+          {activeTab !== 'chat' && activeNav !== 'wardrobe' && (
             <div className="tom-start-prompt-wrap">
               {!isVoiceActive && !micErrorMessage ? (
                 <button
@@ -929,7 +916,15 @@ export default function App() {
           )}
         </div>
 
-        {/* Primary Action Area: Play & Romance + AI Chat */}
+        {activeNav === 'wardrobe' ? (
+          <WardrobePanel
+            isOpen={true}
+            onClose={() => setActiveNav('home')}
+            progression={progression}
+            onUpdateProgression={setProgression}
+            onSpeechComment={(text) => showSpeech(text, 4000)}
+          />
+        ) : (
         <InteractionMenu
           onTriggerAction={triggerAction}
           onReset={resetToIdle}
@@ -944,6 +939,8 @@ export default function App() {
           onAyushReply={handleAyushChatReply}
         />
 
+        )}
+
         {/* Persistent Bottom Navigation Bar */}
         <BottomNavigation
           activeNav={activeNav}
@@ -951,21 +948,10 @@ export default function App() {
         />
       </main>
 
-      {/* Wardrobe Bottom Sheet */}
-      <WardrobePanel
-        isOpen={activeNav === 'wardrobe'}
-        onClose={() => setActiveNav('home')}
-        progression={progression}
-        onUpdateProgression={setProgression}
-        onSpeechComment={(text) => showSpeech(text, 4000)}
-      />
-
       {/* Activities / Mini-Games Hub Sheet */}
       <ActivityHub
         isOpen={activeNav === 'activities'}
         onClose={() => setActiveNav('home')}
-        progression={progression}
-        onUpdateProgression={setProgression}
         gfName={settings.gfName}
         ayushName={settings.ayushName}
       />
@@ -978,24 +964,15 @@ export default function App() {
         onUpdateProgression={setProgression}
       />
 
-      {/* Profile & Achievements Sheet */}
+      {/* Character Actions Sheet */}
       <ProfilePanel
         isOpen={activeNav === 'profile'}
         onClose={() => setActiveNav('home')}
-        progression={progression}
         onTriggerEmote={handleTriggerEmote}
         gfName={settings.gfName}
         ayushName={settings.ayushName}
       />
 
-      {/* Daily Love Gift Modal */}
-      <DailyRewardModal
-        isOpen={isDailyRewardOpen}
-        onClose={() => setIsDailyRewardOpen(false)}
-        progression={progression}
-        onUpdateProgression={setProgression}
-        gfName={settings.gfName}
-      />
 
       {/* Onboarding Welcome Tutorial */}
       <OnboardingModal

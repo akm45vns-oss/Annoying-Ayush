@@ -162,10 +162,6 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
             <div className="summary-trophy">🎵</div>
             <h3 className="summary-title">Game Finished, {gfName}!</h3>
             <p className="summary-score">Final Score: <strong>{score}</strong> / 100 pts</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +{30 + Math.floor(score / 5)} XP</span>
-            </div>
             <button 
               type="button" 
               className="claim-reward-btn"

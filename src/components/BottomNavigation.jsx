@@ -11,7 +11,7 @@ export default function BottomNavigation({
     { id: 'wardrobe', label: 'Wardrobe', icon: Shirt },
     { id: 'activities', label: 'Games', icon: Gamepad2 },
     { id: 'room', label: 'Room', icon: Armchair },
-    { id: 'profile', label: 'Profile', icon: User }
+    { id: 'profile', label: 'Actions', icon: User }
   ];
 
   return (

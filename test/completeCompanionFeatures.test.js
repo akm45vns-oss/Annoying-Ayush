@@ -174,7 +174,7 @@ describe('Complete Companion Features & 8 Mini-Games Verification', () => {
     assert.ok(appSource.includes('<ActivityHub'), 'App.jsx must render ActivityHub');
     assert.ok(appSource.includes('<RoomPanel'), 'App.jsx must render RoomPanel');
     assert.ok(appSource.includes('<ProfilePanel'), 'App.jsx must render ProfilePanel');
-    assert.ok(appSource.includes('<DailyRewardModal'), 'App.jsx must render DailyRewardModal');
+    assert.ok(!appSource.includes('<DailyRewardModal'), 'Daily rewards are removed from the game');
     assert.ok(appSource.includes('<OnboardingModal'), 'App.jsx must render OnboardingModal');
   });
 });

@@ -110,10 +110,6 @@ export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
             <div className="summary-trophy">🫧</div>
             <h3 className="summary-title">{poppedCount} Bubbles Popped!</h3>
             <p className="summary-score">Awesome popping frenzy, {gfName}! 💖</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +{30 + poppedCount * 2} XP</span>
-            </div>
             <button 
               type="button" 
               className="claim-reward-btn"

@@ -100,10 +100,6 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
             <div className="summary-trophy">🎉</div>
             <h3 className="summary-title">Matched in {moves} Moves!</h3>
             <p className="summary-score">Brilliant memory, {gfName}! Ayush is impressed. 💕</p>
-            <div className="summary-rewards">
-              <span>💖 +10% Affection</span>
-              <span>⭐ +50 XP</span>
-            </div>
             <button 
               type="button" 
               className="claim-reward-btn"

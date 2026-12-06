@@ -5491,3 +5491,25 @@ html, body {
     animation: none !important;
   }
 }
+
+/* Wardrobe uses its own space so the full avatar stays visible. */
+.wardrobe-inline {
+  flex-shrink: 0;
+  min-height: 0;
+  height: 43dvh;
+}
+.wardrobe-inline .wardrobe-sheet {
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  border-radius: 16px 16px 0 0;
+}
+.wardrobe-inline .wardrobe-sheet-handle { display: none; }
+.wardrobe-inline .wardrobe-header { flex-shrink: 0; }
+.wardrobe-inline .wardrobe-footer-bar { padding: 5px 12px 8px; }
+.wardrobe-inline .wardrobe-grid-container { min-height: 0; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-container.wardrobe-open { grid-template-columns: minmax(0, 1fr) minmax(0, 48%); }
+  .wardrobe-inline { height: 100%; }
+  .wardrobe-inline .wardrobe-sheet { border-radius: 0; }
+}

@@ -132,14 +132,14 @@ describe('Minimal Talking Tom Experience — UI Simplification Verification', ()
     assert.match(modelSource, /act\.reset\(\)/);
 
     // Natural relaxed arm pose targets
-    assert.match(modelSource, /targetLeftArmX = 1\.30/);
-    assert.match(modelSource, /targetRightArmX = 1\.30/);
-    assert.match(modelSource, /targetLeftForeArmX = 0\.35/);
-    assert.match(modelSource, /targetRightForeArmX = 0\.35/);
+    assert.match(modelSource, /targetLeftArmX = 1\.42/);
+    assert.match(modelSource, /targetRightArmX = 1\.40/);
+    assert.match(modelSource, /targetLeftForeArmX = 0\.20/);
+    assert.match(modelSource, /targetRightForeArmX = 0\.22/);
 
     // Initial frame pre-applied in useMemo on cloned scene to avoid bind pose flash
-    assert.match(modelSource, /la\.rotation\.set\(1\.30,\s*0\.15,\s*-0\.05\)/);
-    assert.match(modelSource, /ra\.rotation\.set\(1\.30,\s*-0\.15,\s*0\.05\)/);
+    assert.match(modelSource, /la\.rotation\.set\(1\.42,\s*0\.08,\s*-0\.04\)/);
+    assert.match(modelSource, /ra\.rotation\.set\(1\.40,\s*-0\.10,\s*0\.04\)/);
   });
 
   it('Verifies 3D rig forward kinematics: arms hang naturally beside torso near hips and do not point up', async () => {

@@ -1,0 +1,248 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 8 /Kids [4 0 R 6 0 R 8 0 R 10 0 R 12 0 R 14 0 R 16 0 R 18 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 1372 >>
+stream
+BT /F 12 Tf 50 780 Td (Q1   /   VEDIC CHANTING AND ERROR MANAGEMENT) Tj ET
+BT /F 27 Tf 50 718 Td (Preserving a spoken verse) Tj ET
+BT /F 15 Tf 50 662 Td (Vedic oral traditions preserved information through repetition, ) Tj ET
+BT /F 15 Tf 50 639 Td (fixed pronunciation and different chanting patterns. The same ) Tj ET
+BT /F 15 Tf 50 616 Td (verse was recited in several forms, allowing teachers and ) Tj ET
+BT /F 15 Tf 50 593 Td (students to identify mistakes. ) Tj ET
+0.87 0.94 0.94 rg 50 477 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 489 Td (Teacher chants) Tj ET
+80 477 m 80 462 l S 77 466 m 80 462 l 83 466 l S
+0.87 0.94 0.94 rg 50 426 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 438 Td (Student repeats) Tj ET
+80 426 m 80 411 l S 77 415 m 80 411 l 83 415 l S
+0.87 0.94 0.94 rg 50 375 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 387 Td (Teacher checks pitch and word order) Tj ET
+80 375 m 80 360 l S 77 364 m 80 360 l 83 364 l S
+0.87 0.94 0.94 rg 50 324 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 336 Td (Student practises the corrected phrase) Tj ET
+BT /F 15 Tf 50 273 Td (Repetition strengthens memory. Redundancy adds another way to ) Tj ET
+BT /F 15 Tf 50 250 Td (check a verse. A teacher can hear a shortened vowel even when ) Tj ET
+BT /F 15 Tf 50 227 Td (the student remembers every word. ) Tj ET
+BT /F 11 Tf 50 44 Td (Answer 1    /    Page 1 of 4) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 1067 >>
+stream
+BT /F 12 Tf 50 780 Td (Q1   /   VEDIC CHANTING AND ERROR MANAGEMENT) Tj ET
+BT /F 27 Tf 50 718 Td (Checking words in pairs) Tj ET
+BT /F 15 Tf 50 662 Td (Let A, B and C stand for three words. Each recitation pattern ) Tj ET
+BT /F 15 Tf 50 639 Td (preserves a different detail of the same passage. ) Tj ET
+0.87 0.94 0.94 rg 50 477 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 489 Td (Samhita     A B C     /     connected speech) Tj ET
+0.87 0.94 0.94 rg 50 426 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 438 Td (Pada     A / B / C     /     separate words) Tj ET
+0.87 0.94 0.94 rg 50 375 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 387 Td (Krama     AB / BC     /     neighbouring pairs) Tj ET
+BT /F 15 Tf 50 273 Td (If a student says A C, the pair AC conflicts with the expected ) Tj ET
+BT /F 15 Tf 50 250 Td (AB and BC. Comparing the forms reveals the missing B. The ) Tj ET
+BT /F 15 Tf 50 227 Td (teacher supplies the correct word and the student repeats both ) Tj ET
+BT /F 15 Tf 50 204 Td (pairs. ) Tj ET
+BT /F 11 Tf 50 44 Td (Answer 1    /    Page 2 of 4) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F 3 0 R >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 1201 >>
+stream
+BT /F 12 Tf 50 780 Td (Q1   /   VEDIC CHANTING AND ERROR MANAGEMENT) Tj ET
+BT /F 27 Tf 50 718 Td (Detecting changes in data) Tj ET
+BT /F 15 Tf 50 662 Td (Computers can add a check bit to data. With even parity, the ) Tj ET
+BT /F 15 Tf 50 639 Td (total number of ones must be even. This gives the receiver a ) Tj ET
+BT /F 15 Tf 50 616 Td (rule for checking the message. ) Tj ET
+0.87 0.94 0.94 rg 50 477 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 489 Td (Data 1011 contains three ones) Tj ET
+0.87 0.94 0.94 rg 50 426 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 438 Td (Append 1 and send 10111) Tj ET
+0.87 0.94 0.94 rg 50 375 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 387 Td (Received 10011 contains three ones) Tj ET
+0.87 0.94 0.94 rg 50 324 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 336 Td (Odd count signals an error) Tj ET
+BT /F 15 Tf 50 273 Td (Like a broken word pair, failed parity signals a mismatch. ) Tj ET
+BT /F 15 Tf 50 250 Td (Parity can miss two changed bits. A checksum checks a whole ) Tj ET
+BT /F 15 Tf 50 227 Td (block. A mismatch can prompt the receiver to request another ) Tj ET
+BT /F 15 Tf 50 204 Td (copy. ) Tj ET
+BT /F 11 Tf 50 44 Td (Answer 1    /    Page 3 of 4) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F 3 0 R >> >> /Contents 11 0 R >>
+endobj
+11 0 obj
+<< /Length 1326 >>
+stream
+BT /F 12 Tf 50 780 Td (Q1   /   VEDIC CHANTING AND ERROR MANAGEMENT) Tj ET
+BT /F 27 Tf 50 718 Td (Handling errors and recovering) Tj ET
+BT /F 15 Tf 50 662 Td (Detection reveals that something went wrong. Debugging locates ) Tj ET
+BT /F 15 Tf 50 639 Td (and fixes its cause. Exception handling gives a running program ) Tj ET
+BT /F 15 Tf 50 616 Td (a way to respond to a problem. ) Tj ET
+0.87 0.94 0.94 rg 50 477 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 489 Td (Detect     /     A file cannot be opened) Tj ET
+0.87 0.94 0.94 rg 50 426 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 438 Td (Handle     /     Ask for a valid file path) Tj ET
+0.87 0.94 0.94 rg 50 375 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 387 Td (Debug     /     Trace how the wrong path was built) Tj ET
+0.87 0.94 0.94 rg 50 324 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 336 Td (Retest     /     Open the file using the corrected code) Tj ET
+BT /F 15 Tf 50 273 Td (A teacher can locate a wrong word and check the corrected ) Tj ET
+BT /F 15 Tf 50 250 Td (phrase, much as a developer traces and retests a bug. Recovery ) Tj ET
+BT /F 15 Tf 50 227 Td (needs a trusted source. A learner can consult a teacher, while ) Tj ET
+BT /F 15 Tf 50 204 Td (a computer can restore a verified backup. ) Tj ET
+BT /F 11 Tf 50 44 Td (Answer 1    /    Page 4 of 4) Tj ET
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F 3 0 R >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 1326 >>
+stream
+BT /F 12 Tf 50 780 Td (Q2   /   RECURSION IN PROGRAMMING) Tj ET
+BT /F 27 Tf 50 718 Td (How recursion works) Tj ET
+BT /F 15 Tf 50 662 Td (A recursive function calls itself on a simpler version of the ) Tj ET
+BT /F 15 Tf 50 639 Td (same problem. A base condition supplies an immediate answer. ) Tj ET
+BT /F 15 Tf 50 616 Td (Each recursive call must move closer to that condition. ) Tj ET
+0.87 0.94 0.94 rg 50 477 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 489 Td (Start countdown with n = 3) Tj ET
+80 477 m 80 462 l S 77 466 m 80 462 l 83 466 l S
+0.87 0.94 0.94 rg 50 426 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 438 Td (Is n zero?   Yes: return to the caller) Tj ET
+80 426 m 80 411 l S 77 415 m 80 411 l 83 415 l S
+0.87 0.94 0.94 rg 50 375 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 387 Td (No: print n and call countdown\(n - 1\)) Tj ET
+80 375 m 80 360 l S 77 364 m 80 360 l 83 364 l S
+0.87 0.94 0.94 rg 50 324 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 336 Td (Repeat the check for the smaller input) Tj ET
+BT /F 15 Tf 50 273 Td (The output is 3, 2, 1. At zero the function returns. Each ) Tj ET
+BT /F 15 Tf 50 250 Td (active call uses stack memory. If the input never approaches ) Tj ET
+BT /F 15 Tf 50 227 Td (the base case, the stack may fill up. ) Tj ET
+BT /F 11 Tf 50 44 Td (Answer 2    /    Page 1 of 4) Tj ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F 3 0 R >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 1367 >>
+stream
+BT /F 12 Tf 50 780 Td (Q2   /   RECURSION IN PROGRAMMING) Tj ET
+BT /F 27 Tf 50 718 Td (Factorial and the call stack) Tj ET
+BT /F 15 Tf 50 662 Td (For non-negative n, factorial follows the rule fact\(n\) = n x ) Tj ET
+BT /F 15 Tf 50 639 Td (fact\(n - 1\), with fact\(0\) = 1. Each call waits for the smaller ) Tj ET
+BT /F 15 Tf 50 616 Td (result before multiplying. ) Tj ET
+0.87 0.94 0.94 rg 50 477 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 489 Td (fact\(3\) waits for 3 x fact\(2\)) Tj ET
+80 477 m 80 462 l S 77 466 m 80 462 l 83 466 l S
+0.87 0.94 0.94 rg 50 426 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 438 Td (fact\(2\) waits for 2 x fact\(1\)) Tj ET
+80 426 m 80 411 l S 77 415 m 80 411 l 83 415 l S
+0.87 0.94 0.94 rg 50 375 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 387 Td (fact\(1\) waits for 1 x fact\(0\)) Tj ET
+80 375 m 80 360 l S 77 364 m 80 360 l 83 364 l S
+0.87 0.94 0.94 rg 50 324 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 336 Td (fact\(0\) returns 1) Tj ET
+BT /F 15 Tf 50 273 Td (The calls finish in reverse order. The returned values are 1, ) Tj ET
+BT /F 15 Tf 50 250 Td (then 1, then 2, then 6. Factorial takes O\(n\) time and O\(n\) ) Tj ET
+BT /F 15 Tf 50 227 Td (stack space. A loop can calculate the same product with ) Tj ET
+BT /F 15 Tf 50 204 Td (constant extra space. ) Tj ET
+BT /F 11 Tf 50 44 Td (Answer 2    /    Page 2 of 4) Tj ET
+endstream
+endobj
+16 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F 3 0 R >> >> /Contents 17 0 R >>
+endobj
+17 0 obj
+<< /Length 1128 >>
+stream
+BT /F 12 Tf 50 780 Td (Q2   /   RECURSION IN PROGRAMMING) Tj ET
+BT /F 27 Tf 50 718 Td (Fibonacci series) Tj ET
+BT /F 15 Tf 50 662 Td (The first two terms are F\(0\) = 0 and F\(1\) = 1. These are the ) Tj ET
+BT /F 15 Tf 50 639 Td (base cases. Each later term adds the previous two, so F\(n\) = ) Tj ET
+BT /F 15 Tf 50 616 Td (F\(n - 1\) + F\(n - 2\). ) Tj ET
+0.87 0.94 0.94 rg 50 477 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 489 Td (F\(4\) needs F\(3\) and F\(2\)) Tj ET
+0.87 0.94 0.94 rg 50 426 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 438 Td (F\(3\) needs F\(2\) and F\(1\)) Tj ET
+0.87 0.94 0.94 rg 50 375 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 387 Td (F\(2\) = 1 + 0 = 1) Tj ET
+0.87 0.94 0.94 rg 50 324 495 36 re f 0.08 0.15 0.18 rg
+BT /F 15 Tf 63 336 Td (F\(4\) = 2 + 1 = 3) Tj ET
+BT /F 15 Tf 50 273 Td (Evaluating F\(0\) through F\(5\) gives 0, 1, 1, 2, 3, 5. F\(2\) ) Tj ET
+BT /F 15 Tf 50 250 Td (appears twice in the calculation of F\(4\). Saving earlier ) Tj ET
+BT /F 15 Tf 50 227 Td (answers, called memoisation, avoids repeating this work. ) Tj ET
+BT /F 11 Tf 50 44 Td (Answer 2    /    Page 3 of 4) Tj ET
+endstream
+endobj
+18 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F 3 0 R >> >> /Contents 19 0 R >>
+endobj
+19 0 obj
+<< /Length 1121 >>
+stream
+BT /F 12 Tf 50 780 Td (Q2   /   RECURSION IN PROGRAMMING) Tj ET
+BT /F 27 Tf 50 718 Td (Tree traversal) Tj ET
+BT /F 15 Tf 50 662 Td (In preorder traversal, visit the root, then traverse its left ) Tj ET
+BT /F 15 Tf 50 639 Td (and right subtrees. Each subtree has the same structure as the ) Tj ET
+BT /F 15 Tf 50 616 Td (whole tree. The base case is an empty subtree, which returns ) Tj ET
+BT /F 15 Tf 50 593 Td (immediately. ) Tj ET
+290 486 m 185 444 l S 300 486 m 401 444 l S 180 426 m 130 385 l S 193 426 m 241 385 l S
+BT /F 20 Tf 286 492 Td (10) Tj ET
+BT /F 20 Tf 180 430 Td (5) Tj ET
+BT /F 20 Tf 398 430 Td (20) Tj ET
+BT /F 20 Tf 123 370 Td (3) Tj ET
+BT /F 20 Tf 240 370 Td (7) Tj ET
+BT /F 15 Tf 50 273 Td (The visit order is 10, 5, 3, 7, 20. After visiting 3, the call ) Tj ET
+BT /F 15 Tf 50 250 Td (returns to 5 and explores 7. Recursion expresses this branching ) Tj ET
+BT /F 15 Tf 50 227 Td (clearly. Visiting n nodes takes O\(n\) time. The stack grows with ) Tj ET
+BT /F 15 Tf 50 204 Td (tree height, so a very deep tree can cause stack overflow. ) Tj ET
+BT /F 11 Tf 50 44 Td (Answer 2    /    Page 4 of 4) Tj ET
+endstream
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000162 00000 n 
+0000000232 00000 n 
+0000000363 00000 n 
+0000001786 00000 n 
+0000001917 00000 n 
+0000003035 00000 n 
+0000003166 00000 n 
+0000004418 00000 n 
+0000004551 00000 n 
+0000005929 00000 n 
+0000006062 00000 n 
+0000007440 00000 n 
+0000007573 00000 n 
+0000008992 00000 n 
+0000009125 00000 n 
+0000010305 00000 n 
+0000010438 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R >>
+startxref
+11611
+%%EOF

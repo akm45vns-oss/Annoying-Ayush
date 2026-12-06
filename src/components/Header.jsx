@@ -11,10 +11,6 @@ export default function Header({
   ayushName = 'Ayush',
   isListening = false,
   onToggleListening = () => {},
-  level = 1,
-  isDailyClaimable = false,
-  onOpenDailyReward = () => {},
-  onOpenProfile = () => {},
   _onOpenInstall = () => {}
 }) {
   const [showInfo, setShowInfo] = useState(false);
@@ -79,32 +75,6 @@ export default function Header({
         </div>
 
         <div className="header-actions">
-          {/* Daily Reward Button */}
-          <button
-            type="button"
-            className={`header-daily-pill ${isDailyClaimable ? 'claimable pulse-daily' : ''}`}
-            onClick={() => {
-              soundManager.playPop();
-              onOpenDailyReward();
-            }}
-            title={isDailyClaimable ? "Daily gift is ready to open!" : "Daily reward claimed"}
-            aria-label="Daily Reward"
-          >
-            <span className="daily-gift-emoji">🎁</span>
-            {isDailyClaimable && <span className="daily-sparkle-dot" />}
-          </button>
-
-          {/* Level Badge */}
-          <div
-            className="header-level-pill"
-            onClick={onOpenProfile}
-            title={`Level ${level}`}
-            role="button"
-            tabIndex={0}
-          >
-            <span className="level-num">Lv.{level}</span>
-          </div>
-
           {/* Settings */}
           <button
             type="button"
