@@ -512,35 +512,39 @@ export default function ChatPanel({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Suggested Prompt Chips */}
-      <div className="chat-suggested-chips">
-        {SUGGESTED_PROMPTS.map((prompt) => (
-          <button
-            key={prompt}
-            type="button"
-            className="suggested-chip"
-            onClick={() => handleSend(prompt)}
-            disabled={isTyping}
-          >
-            {prompt}
-          </button>
-        ))}
-      </div>
+      <details className="chat-shortcuts">
+        <summary>Quick replies &amp; emoji</summary>
+        {/* Suggested Prompt Chips */}
+        <div className="chat-suggested-chips">
+          {SUGGESTED_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className="suggested-chip"
+              onClick={() => handleSend(prompt)}
+              disabled={isTyping}
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
 
-      {/* Quick Emoji Bar */}
-      <div className="chat-quick-emojis">
-        {quickEmojis.map((emoji) => (
-          <button
-            key={emoji}
-            type="button"
-            className="quick-emoji-btn"
-            onClick={() => handleAddEmoji(emoji)}
-            aria-label={`Insert ${emoji}`}
-          >
-            {emoji}
-          </button>
-        ))}
-      </div>
+        {/* Quick Emoji Bar */}
+        <div className="chat-quick-emojis">
+          {quickEmojis.map((emoji) => (
+            <button
+              key={emoji}
+              type="button"
+              className="quick-emoji-btn"
+              onClick={() => handleAddEmoji(emoji)}
+              aria-label={`Insert ${emoji}`}
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+
+      </details>
 
       {/* Input Composer Bar */}
       <div className="chat-input-bar">

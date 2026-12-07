@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Check, Sun, Sunset, Moon, Sparkles } from 'lucide-react';
+import { X, Check, Sun, Sunset, Moon } from 'lucide-react';
 import { ROOM_THEMES } from '../utils/roomSettings';
 import { saveProgression } from '../utils/progressionStorage';
 import { soundManager } from '../utils/audioEffects';
@@ -55,10 +55,6 @@ export default function RoomPanel({
         <div className="sheet-header">
           <div className="sheet-title-group">
             <h2 className="sheet-title">Room & Atmosphere 🛋️</h2>
-            <div className="sheet-free-badge">
-              <Sparkles size={13} />
-              <span>100% Free & Unlocked</span>
-            </div>
           </div>
           <button 
             type="button" 

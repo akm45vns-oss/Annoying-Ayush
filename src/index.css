@@ -5633,3 +5633,59 @@ html, body {
   }
   .wardrobe-item-title { white-space: normal; }
 }
+
+/* The stage, transient messages, and controls each have their own layout space. */
+:root { --color-accent: #843758; }
+.game-play-area .speech-bubble-wrapper,
+.game-play-area .voice-caption-toast {
+  position: static;
+  transform: none;
+  animation: none;
+  align-self: center;
+  flex: 0 0 auto;
+  max-width: min(100%, 38rem);
+  margin: 2px 8px;
+}
+.speech-bubble-pill { min-width: 0; max-width: 100%; }
+.bubble-message { overflow-wrap: anywhere; }
+.sheet-header { gap: 8px; }
+.sheet-title-group {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-close-btn, .wardrobe-close-btn, .modal-close-icon-btn {
+  flex: 0 0 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+.activity-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.activity-info { overflow-wrap: anywhere; }
+.activity-play-btn, .theme-btn, .lighting-pill,
+.wardrobe-random-btn, .wardrobe-save-btn, .settings-tab-btn { min-height: 44px; }
+.activity-game-container, .onboarding-card { max-height: 92dvh; overflow-y: auto; }
+.activity-game-container > *, .onboarding-card > * { flex-shrink: 0; }
+.wardrobe-card { min-width: 0; font: inherit; color: inherit; }
+.wardrobe-card-text { max-width: 100%; }
+.chat-header { flex-wrap: wrap; gap: 4px; }
+.chat-header-identity, .chat-header-identity > div, .chat-text-input { min-width: 0; }
+.chat-title { overflow-wrap: anywhere; }
+.chat-shortcuts { flex: 0 1 auto; overflow-y: auto; max-height: 36%; }
+.chat-shortcuts summary { cursor: pointer; color: var(--color-primary-hover); padding: 6px 4px; font-weight: 600; }
+.chat-shortcuts summary:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.chat-input-bar > button { flex-shrink: 0; }
+@media (max-width: 640px) and (orientation: portrait) {
+  .game-container:has(.chat-active) .game-play-area { flex: 0; }
+  .interaction-menu-container.chat-active { flex: 1; min-height: 0; max-height: none; }
+  .activity-card { gap: 8px; padding: 8px; }
+  .activity-icon-wrap { width: 40px; height: 40px; }
+  .game-container.wardrobe-open .speech-bubble-wrapper { margin-block: 0; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .interaction-menu-container.chat-active { height: 100%; max-height: 100%; }
+  .game-container:has(.chat-active) { grid-template-columns: minmax(0, 1fr) minmax(300px, 54%); }
+  .activity-modal-backdrop { padding-block: 4px; }
+  .activity-game-container { max-height: calc(100dvh - 8px); }
+}

@@ -749,6 +749,7 @@ export default function App() {
   }, [settings.gfName, settings.ayushName, showSpeech]);
 
   const handleInstallApp = useCallback(() => {
+    setIsSettingsOpen(false);
     if (deferredPrompt) {
       soundManager.playSparkle();
       deferredPrompt.prompt();
@@ -786,7 +787,7 @@ export default function App() {
         <div className="game-play-area">
           {/* Compact, unobtrusive, touch-transparent speech bubble */}
           <SpeechBubble 
-            text={speechText} 
+            text={captionText ? null : speechText} 
             onDismiss={dismissSpeech}
             onClickBubble={handleBubbleClick} 
           />

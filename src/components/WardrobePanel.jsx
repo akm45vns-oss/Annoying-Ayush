@@ -106,6 +106,7 @@ export default function WardrobePanel({
           {WARDROBE_CATEGORIES.map((cat) => (
             <button
               key={cat.id}
+              aria-pressed={activeCategory === cat.id}
               type="button"
               className={`wardrobe-category-pill ${activeCategory === cat.id ? 'active' : ''}`}
               onClick={() => {
@@ -126,38 +127,34 @@ export default function WardrobePanel({
               const isEquipped = equipped[currentCategoryKey] === item.id;
 
               return (
-                <div 
+                <button
+                  type="button"
+                  aria-label={item.name}
+                  aria-pressed={isEquipped}
                   key={item.id} 
                   className={`wardrobe-card ${isEquipped ? 'equipped' : ''}`}
                   onClick={() => handleEquip(currentCategoryKey, item.id)}
                 >
                   {/* Top-Right Equipped Check Badge */}
                   {isEquipped && (
-                    <div className="wardrobe-equipped-check" title="Equipped">
+                    <span className="wardrobe-equipped-check" title="Equipped">
                       <Check size={11} strokeWidth={3.5} />
-                    </div>
+                    </span>
                   )}
 
-                  <div className="wardrobe-icon-circle" style={{ backgroundColor: item.color ? item.color + '18' : '#f1f5f9' }}>
+                  <span className="wardrobe-icon-circle" style={{ backgroundColor: item.color ? item.color + '18' : '#f1f5f9' }}>
                     <span className="wardrobe-card-emoji">{item.icon}</span>
-                  </div>
+                  </span>
 
-                  <div className="wardrobe-card-text">
+                  <span className="wardrobe-card-text">
                     <span className="wardrobe-item-title">{item.name}</span>
                     <span className="wardrobe-item-subtitle">{item.description}</span>
-                  </div>
+                  </span>
 
-                  <button
-                    type="button"
-                    className={`wardrobe-action-btn ${isEquipped ? 'btn-equipped' : 'btn-wear'}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEquip(currentCategoryKey, item.id);
-                    }}
-                  >
-                    {isEquipped ? 'EQUIPPED' : 'Wear'}
-                  </button>
-                </div>
+                  <span className={`wardrobe-action-btn ${isEquipped ? 'btn-equipped' : 'btn-wear'}`}>
+                    {isEquipped ? 'Equipped' : 'Wear'}
+                  </span>
+                </button>
               );
             })}
           </div>
