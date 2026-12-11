@@ -30,7 +30,7 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
       setState('early');
     } else if (state === 'ready') {
       const diff = Date.now() - startTimeRef.current;
-      soundManager.playSparkle();
+      soundManager.playChime();
       setReactionTime(diff);
       setState('tapped');
     }
@@ -74,7 +74,6 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
 
         <div 
           className={`reaction-arena ${state}`}
-          onPointerDown={handleClickArena}
           onClick={handleClickArena}
         >
           {state === 'waiting' && (

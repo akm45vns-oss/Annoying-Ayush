@@ -26,7 +26,7 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
       setMoves((m) => m + 1);
       const [firstIdx, secondIdx] = newFlipped;
       if (cards[firstIdx].emoji === cards[secondIdx].emoji) {
-        soundManager.playSparkle();
+        soundManager.playChime();
         setMatched((prev) => {
           const updated = [...prev, firstIdx, secondIdx];
           if (updated.length === cards.length) {
@@ -83,7 +83,6 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
                   key={card.id}
                   type="button"
                   className={`memory-card ${isRevealed ? 'flipped' : ''} ${matched.includes(idx) ? 'matched' : ''}`}
-                  onPointerDown={() => handleCardClick(idx)}
                   onClick={() => handleCardClick(idx)}
                   aria-label={`Card ${idx + 1}`}
                 >

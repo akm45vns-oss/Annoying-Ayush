@@ -7,7 +7,7 @@ const SOUND_LIBRARY = [
   { id: 'boing', name: 'Funny Boing 🤪', icon: '🤾', play: () => soundManager.playBoing() },
   { id: 'laugh', name: 'Playful Giggle 🤣', icon: '😂', play: () => soundManager.playLaugh() },
   { id: 'fanfare', name: 'Victory Fanfare 🎺', icon: '🎺', play: () => soundManager.playFanfare() },
-  { id: 'purr', name: 'Cozy Purr 🐱', icon: '😻', play: () => soundManager.playPurr() },
+  { id: 'purr', name: 'Cozy Purr 🐱', icon: '😻', play: () => soundManager.playCuddleHum() },
   { id: 'boop', name: 'Nose Boop 👃', icon: '✨', play: () => soundManager.playBoop() },
   { id: 'pop', name: 'Bubble Pop 🫧', icon: '🎈', play: () => soundManager.playPop() }
 ];
@@ -39,10 +39,6 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
     const nextData = getRandomRoundData();
     setRoundData(nextData);
 
-    if (autoPlayTimeoutRef.current) clearTimeout(autoPlayTimeoutRef.current);
-    autoPlayTimeoutRef.current = setTimeout(() => {
-      nextData.target.play();
-    }, 400);
   }, []);
 
   useEffect(() => {
@@ -52,7 +48,7 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
     return () => {
       if (autoPlayTimeoutRef.current) clearTimeout(autoPlayTimeoutRef.current);
     };
-  }, [currentSound]);
+  }, [roundData, currentSound]);
 
   const handleReplay = () => {
     if (currentSound) {
@@ -66,7 +62,7 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
     setSelectedOption(opt.id);
 
     if (opt.id === currentSound.id) {
-      soundManager.playSparkle();
+      soundManager.playChime();
       setScore((s) => s + 20);
     } else {
       soundManager.playBoing();
@@ -146,7 +142,6 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
                     key={opt.id}
                     type="button"
                     className={`sound-option-card ${statusClass}`}
-                    onPointerDown={() => handleSelectOption(opt)}
                     onClick={() => handleSelectOption(opt)}
                     disabled={isAnswered}
                   >

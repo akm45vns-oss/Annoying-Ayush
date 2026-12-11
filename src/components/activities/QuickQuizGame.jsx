@@ -60,7 +60,7 @@ export default function QuickQuizGame({
 
     const isCorrect = optionIndex === currentQ.correct;
     if (isCorrect) {
-      soundManager.playSparkle();
+      soundManager.playChime();
       setScore((s) => s + 20);
     } else {
       soundManager.playBoing();
@@ -129,7 +129,6 @@ export default function QuickQuizGame({
                     type="button"
                     className={`quiz-option-btn ${statusClass}`}
                     onClick={() => handleSelectAnswer(idx)}
-                    onPointerDown={(e) => { e.preventDefault(); handleSelectAnswer(idx); }}
                     disabled={isAnswered}
                   >
                     <span className="quiz-option-label">{String.fromCharCode(65 + idx)}.</span>

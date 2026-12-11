@@ -32,7 +32,7 @@ export default function RockPaperScissorsGame({ onFinish, onClose, gfName = 'Bab
     ) {
       setResult('win');
       setPlayerWins((w) => w + 1);
-      soundManager.playSparkle();
+      soundManager.playChime();
     } else {
       setResult('lose');
       soundManager.playBoing();
@@ -83,7 +83,6 @@ export default function RockPaperScissorsGame({ onFinish, onClose, gfName = 'Bab
                   key={c.id}
                   type="button"
                   className="rps-choice-btn"
-                  onPointerDown={() => handlePlay(c.id)}
                   onClick={() => handlePlay(c.id)}
                 >
                   <span className="rps-emoji">{c.emoji}</span>

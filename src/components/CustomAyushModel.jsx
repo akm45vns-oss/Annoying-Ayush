@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { useGLTF, useAnimations } from '@react-three/drei';
 import * as THREE from 'three';
 import { SkeletonUtils } from 'three-stdlib';
+import { applyStudioOutfit } from '../utils/studioOutfit';
 import { normalizeWardrobe, getWardrobeItemById } from '../utils/wardrobeData';
 
 /**
@@ -181,6 +182,9 @@ export default function CustomAyushModel({
     const top = getWardrobeItemById(outfit.top);
     const pants = getWardrobeItemById(outfit.pants);
     const footwear = getWardrobeItemById(outfit.shoes);
+    if (clonedScene.getObjectByName('wardrobe_trousers')) {
+      return applyStudioOutfit(clonedScene, outfit, top, pants, footwear);
+    }
     const materials = [];
     clonedScene.traverse(mesh => {
       if (!mesh.isMesh || !['avaturn_look_0', 'avaturn_shoes_0'].includes(mesh.name)) return;

@@ -12,40 +12,26 @@ const MOVES = [
 const getRandomMove = () => MOVES[Math.floor(Math.random() * MOVES.length)].id;
 
 export default function DanceCopyGame({ onFinish, onClose, gfName = 'Babe', ayushName = 'Ayush' }) {
-  const [sequence, setSequence] = useState([]);
+  const [sequence, setSequence] = useState(() => [getRandomMove()]);
   const [playerIndex, setPlayerIndex] = useState(0);
   const [turn, setTurn] = useState('watch'); // 'watch' | 'repeat' | 'gameover'
-  const [round, setRound] = useState(1);
+  const round = sequence.length;
   const [activeHighlight, setActiveHighlight] = useState(null);
 
   // Start new round
   useEffect(() => {
-    const timer = setTimeout(() => {
-      const nextMove = getRandomMove();
-      setTurn('watch');
-      setPlayerIndex(0);
-
-      setSequence((prevSeq) => {
-        const newSeq = [...prevSeq, nextMove];
-        // Playback sequence
-        newSeq.forEach((moveId, idx) => {
-          setTimeout(() => {
-            setActiveHighlight(moveId);
-            soundManager.playPop();
-            setTimeout(() => setActiveHighlight(null), 400);
-          }, (idx + 1) * 700);
-        });
-
-        setTimeout(() => {
-          setTurn('repeat');
-        }, (newSeq.length + 1) * 700);
-
-        return newSeq;
-      });
-    }, 150);
-
-    return () => clearTimeout(timer);
-  }, [round]);
+    const timers = [];
+    sequence.forEach((move, index) => {
+      const start = 600 + index * 700;
+      timers.push(setTimeout(() => {
+        setActiveHighlight(move);
+        soundManager.playPop();
+      }, start));
+      timers.push(setTimeout(() => setActiveHighlight(null), start + 400));
+    });
+    timers.push(setTimeout(() => setTurn('repeat'), 600 + sequence.length * 700));
+    return () => timers.forEach(clearTimeout);
+  }, [sequence]);
 
   const handlePlayerMove = (moveId) => {
     if (turn !== 'repeat') return;
@@ -54,8 +40,10 @@ export default function DanceCopyGame({ onFinish, onClose, gfName = 'Babe', ayus
     if (moveId === sequence[playerIndex]) {
       const nextIndex = playerIndex + 1;
       if (nextIndex === sequence.length) {
-        soundManager.playSparkle();
-        setRound((r) => r + 1);
+        soundManager.playChime();
+        setTurn('watch');
+        setPlayerIndex(0);
+        setSequence([...sequence, getRandomMove()]);
       } else {
         setPlayerIndex(nextIndex);
       }
@@ -106,7 +94,6 @@ export default function DanceCopyGame({ onFinish, onClose, gfName = 'Babe', ayus
                   key={m.id}
                   type="button"
                   className={`dance-btn ${activeHighlight === m.id ? 'highlighted' : ''}`}
-                  onPointerDown={() => handlePlayerMove(m.id)}
                   onClick={() => handlePlayerMove(m.id)}
                   disabled={turn !== 'repeat'}
                 >

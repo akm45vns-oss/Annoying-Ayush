@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Check, Sparkles, Dices } from 'lucide-react';
+import { X, Check, CheckCheck, Shuffle } from 'lucide-react';
 import { WARDROBE_CATEGORIES, WARDROBE_ITEMS, normalizeWardrobe } from '../utils/wardrobeData';
 import { saveProgression } from '../utils/progressionStorage';
 import { soundManager } from '../utils/audioEffects';
@@ -89,7 +89,7 @@ export default function WardrobePanel({
         {/* Wardrobe Header */}
         <div className="wardrobe-header">
           <div className="wardrobe-title-wrap">
-            <h2 className="wardrobe-title">Ayush's Wardrobe 👗</h2>
+            <h2 className="wardrobe-title">Ayush's Wardrobe</h2>
           </div>
           <button 
             type="button" 
@@ -114,15 +114,15 @@ export default function WardrobePanel({
                 setActiveCategory(cat.id);
               }}
             >
-              <span className="pill-icon">{cat.icon}</span>
+              <img className="wardrobe-tab-image" src={`/wardrobe/${cat.previewId}.jpg`} alt="" />
               <span className="pill-label">{cat.label}</span>
             </button>
           ))}
         </div>
 
-        {/* 3-Column Item Grid */}
+        {/* Outfit previews */}
         <div className="wardrobe-grid-container">
-          <div className="wardrobe-items-3col">
+          <div className="wardrobe-gallery">
             {items.map((item) => {
               const isEquipped = equipped[currentCategoryKey] === item.id;
 
@@ -142,18 +142,13 @@ export default function WardrobePanel({
                     </span>
                   )}
 
-                  <span className="wardrobe-icon-circle" style={{ backgroundColor: item.color ? item.color + '18' : '#f1f5f9' }}>
-                    <span className="wardrobe-card-emoji">{item.icon}</span>
-                  </span>
+                  <img className="garment-preview" src={`/wardrobe/${item.id}.jpg`} alt="" />
 
                   <span className="wardrobe-card-text">
                     <span className="wardrobe-item-title">{item.name}</span>
                     <span className="wardrobe-item-subtitle">{item.description}</span>
                   </span>
 
-                  <span className={`wardrobe-action-btn ${isEquipped ? 'btn-equipped' : 'btn-wear'}`}>
-                    {isEquipped ? 'Equipped' : 'Wear'}
-                  </span>
                 </button>
               );
             })}
@@ -169,8 +164,8 @@ export default function WardrobePanel({
             onClick={handleRandomize}
             aria-label="Randomize Outfit"
           >
-            <Dices size={16} />
-            <span>Random</span>
+            <Shuffle size={16} />
+            <span>Shuffle outfit</span>
           </button>
 
           <button
@@ -179,7 +174,7 @@ export default function WardrobePanel({
             onClick={handleSaveLook}
             aria-label="Save Look"
           >
-            <Sparkles size={15} />
+            <CheckCheck size={16} />
             <span>Save Look</span>
           </button>
         </div>

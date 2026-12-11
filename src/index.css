@@ -3502,137 +3502,55 @@ html, body {
   border-color: #cbd5e1;
 }
 
-/* 3-Column Items Grid */
+/* The photograph and its label form a single selectable garment card. */
 .wardrobe-grid-container {
   flex: 1;
   overflow-y: auto;
-  padding: 4px 14px 8px 14px;
-  -webkit-overflow-scrolling: touch;
+  padding: 4px 12px 10px;
 }
-
-.wardrobe-items-3col {
+.wardrobe-gallery {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
 }
-
 .wardrobe-card {
-  background: #f8fafc;
-  border: 1.5px solid #f1f5f9;
-  border-radius: 18px;
-  padding: 10px 6px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  align-items: stretch;
   position: relative;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid #d9cbc1;
+  border-radius: 8px;
+  background: #fffaf4;
+  text-align: left;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-.wardrobe-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-  border-color: #e2e8f0;
+.garment-preview {
+  display: block;
+  width: 100%;
+  height: clamp(68px, 10dvh, 106px);
+  object-fit: contain;
+  background: #f2ede7;
 }
-
-.wardrobe-card.equipped {
-  border: 2px solid #e91e63;
-  background: #fff5f8;
-  box-shadow: 0 3px 12px rgba(233, 30, 99, 0.12);
-}
-
+.wardrobe-card-text { display: grid; align-content: center; padding: 6px 8px; gap: 2px; }
+.wardrobe-item-title { color: #482d39; font-size: .82rem; font-weight: 650; line-height: 1.2; }
+.wardrobe-item-subtitle { color: #746261; font-size: .69rem; line-height: 1.2; }
+.wardrobe-card.equipped { border-color: #80354f; box-shadow: inset 0 0 0 1px #80354f; }
 .wardrobe-equipped-check {
   position: absolute;
-  top: 6px;
-  right: 6px;
-  width: 17px;
-  height: 17px;
+  inset: 4px 4px auto auto;
+  width: 18px;
+  height: 18px;
+  background: #76364d;
+  color: white;
   border-radius: 50%;
-  background: #e91e63;
-  color: #ffffff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
 }
-
-.wardrobe-icon-circle {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
+@media (hover: hover) {
+  .wardrobe-card:hover { border-color: #9c6a74; }
 }
-
-.wardrobe-card-emoji {
-  font-size: 1.55rem;
-}
-
-.wardrobe-card-text {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-bottom: 6px;
-  width: 100%;
-}
-
-.wardrobe-item-title {
-  font-size: 0.80rem;
-  font-weight: 700;
-  color: #1e293b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 90%;
-}
-
-.wardrobe-card.equipped .wardrobe-item-title {
-  color: #e91e63;
-}
-
-.wardrobe-item-subtitle {
-  font-size: 0.67rem;
-  color: #94a3b8;
-  margin-top: 1px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 92%;
-}
-
-.wardrobe-action-btn {
-  width: 88%;
-  padding: 5px 0;
-  border-radius: 12px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  border: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s ease;
-}
-
-.btn-wear {
-  background: #e2e8f0;
-  color: #475569;
-}
-
-.btn-wear:hover {
-  background: #cbd5e1;
-  color: #1e293b;
-}
-
-.btn-equipped {
-  background: #e91e63;
-  color: #ffffff;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-}
-
 /* Bottom Action Footer Bar */
 .wardrobe-footer-bar {
   display: flex;
@@ -5688,4 +5606,67 @@ html, body {
   .game-container:has(.chat-active) { grid-template-columns: minmax(0, 1fr) minmax(300px, 54%); }
   .activity-modal-backdrop { padding-block: 4px; }
   .activity-game-container { max-height: calc(100dvh - 8px); }
+}
+
+/* Clothing controls echo the warm neutrals of the product photographs. */
+.wardrobe-inline .wardrobe-sheet { background: #fffaf5; }
+.wardrobe-header, .wardrobe-footer-bar { background: #fffaf5; border-color: #e6d8ce; }
+.wardrobe-tabs-bar { gap: 5px; }
+.wardrobe-category-pill {
+  min-height: 44px;
+  border-radius: 8px;
+  border-color: #e5d8ce;
+  background: #fffaf5;
+  color: #57404a;
+  font-family: var(--font-ui);
+}
+.wardrobe-category-pill.active {
+  background: #f4e6e4;
+  border-color: #926572;
+  color: #552b3b;
+  box-shadow: none;
+}
+.wardrobe-tab-image {
+  width: clamp(18px, 4vw, 28px);
+  height: 28px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.wardrobe-save-btn, .activity-play-btn {
+  background: #75374e;
+  box-shadow: none;
+  border-radius: 9px;
+}
+.wardrobe-random-btn {
+  background: #fffaf5;
+  border: 1px solid #cebab4;
+  color: #563844;
+  border-radius: 9px;
+}
+.menu-nav-tabs .nav-tab-btn, .action-btn {
+  font-family: var(--font-ui);
+  border-radius: 10px;
+  box-shadow: none;
+}
+.action-btn .btn-label { font-family: var(--font-ui); }
+.action-btn .btn-icon-wrapper { background: transparent; }
+@media (max-width: 640px), (max-height: 500px) and (orientation: landscape) {
+  .wardrobe-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wardrobe-card { display: grid; grid-template-columns: 43% minmax(0, 1fr); }
+  .garment-preview { height: 72px; }
+  .wardrobe-card-text { padding: 5px; overflow-wrap: anywhere; }
+  .wardrobe-equipped-check { inset: 3px auto auto 3px; }
+}
+@media (max-width: 640px) and (orientation: portrait) {
+  .wardrobe-inline { height: clamp(248px, 45dvh, 360px); max-height: 52dvh; }
+}
+
+.sound-game-body .arena-instruction {
+  position: static;
+  margin: 0;
+}
+.activity-game-container .game-exit-btn {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
 }
