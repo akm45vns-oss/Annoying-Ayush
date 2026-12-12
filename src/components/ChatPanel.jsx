@@ -6,7 +6,6 @@ import {
   Sparkles, 
   RotateCcw, 
   AlertCircle,
-  Bot,
   Heart,
   Mic,
   Volume2,
@@ -15,8 +14,12 @@ import {
 } from 'lucide-react';
 import { soundManager } from '../utils/audioEffects';
 import { generateOfflineFallback, detectCharacterReaction } from '../utils/aiPersonality';
+import { getBanterReply } from '../utils/chatBanter';
 import { loadChatHistory, saveChatHistory, clearChatHistory } from '../utils/chatStorage';
 import { clonedVoiceEngine } from '../utils/clonedVoiceEngine';
+
+const DEFAULT_TEXTING_STYLE = 'Keep replies short and casual. Mix English and Hinglish naturally. Slang I use: yaar, arey.';
+const TEXTING_STYLE_STORAGE_KEY = 'annoying-ayush-texting-style';
 
 const createChatMsg = (idPrefix, sender, text, isOffline = false, provider = undefined) => ({
   id: `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -39,7 +42,7 @@ export default function ChatPanel({
     if (saved && saved.length > 0) return saved;
     // Friendly initial welcome message
     return [
-      createChatMsg('welcome', 'ayush', `Hey ${gfName}! ❤️ Type anything to me—ask me what I'm doing, tease me, or send me some love!`, true)
+      createChatMsg('welcome', 'ayush', `Hey ${gfName}! ❤️ Type anything to me—ask me what I'm doing, tease me, or send me some love!`)
     ];
   });
 
@@ -51,12 +54,25 @@ export default function ChatPanel({
   const [errorMessage, setErrorMessage] = useState('');
   const [speakReplies, setSpeakReplies] = useState(false);
   const [isDictating, setIsDictating] = useState(false);
+  const [textingStyle, setTextingStyle] = useState(() => {
+    try {
+      return window.localStorage.getItem(TEXTING_STYLE_STORAGE_KEY) || DEFAULT_TEXTING_STYLE;
+    } catch {
+      return DEFAULT_TEXTING_STYLE;
+    }
+  });
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
   const isSubmittingRef = useRef(false);
   const abortControllerRef = useRef(null);
   const dictationRef = useRef(null);
+
+  useEffect(() => () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    dictationRef.current?.abort();
+  }, []);
 
   const SUGGESTED_PROMPTS = [
     "Tell me a sweet joke! 😂",
@@ -123,14 +139,26 @@ export default function ChatPanel({
   useEffect(() => {
     if (isOpen) {
       scrollToBottom();
-      inputRef.current?.focus();
     }
   }, [isOpen, messages, isTyping]);
 
-  // Persist messages whenever updated
+  // Opening the keyboard automatically covers the conversation on phones.
+  useEffect(() => {
+    if (isOpen && window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus();
+  }, [isOpen]);
+
+  // Persist messages and the editable texting-style profile on this device.
   useEffect(() => {
     saveChatHistory(messages);
   }, [messages]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TEXTING_STYLE_STORAGE_KEY, textingStyle.slice(0, 400));
+    } catch {
+      // Chat still works if browser storage is unavailable.
+    }
+  }, [textingStyle]);
 
   // Probe API readiness on mount so status badge transitions from 'checking' to actual live/offline status
   useEffect(() => {
@@ -174,9 +202,10 @@ export default function ChatPanel({
   const handleClearChat = () => {
     soundManager.playPop();
     if (window.confirm(`Clear your chat history with ${ayushName}?`)) {
+      handleStopGeneration();
       clearChatHistory();
       const freshWelcome = [
-        createChatMsg('welcome-reset', 'ayush', `All fresh! What's on your mind today, ${gfName}? 🥰`, true)
+        createChatMsg('welcome-reset', 'ayush', `All fresh! What's on your mind today, ${gfName}? 🥰`)
       ];
       setMessages(freshWelcome);
       setErrorMessage('');
@@ -184,7 +213,22 @@ export default function ChatPanel({
     }
   };
 
-  const handleSend = async (textToSend = inputText) => {
+  const lastReply = messages.findLast(message => message.sender === 'ayush')?.text;
+
+  const showReply = ({ reply, reaction, provider, isOfflineFallback }) => {
+    const offline = Boolean(isOfflineFallback);
+    if (provider !== 'banter') {
+      setApiStatus(offline ? 'offline' : 'live');
+      setActiveProvider(offline ? 'offline' : provider);
+    }
+    const message = createChatMsg('reply', 'ayush', reply, offline, provider);
+    setMessages(previous => [...previous, message]);
+    soundManager.playChime();
+    onAyushReply(reply, reaction || detectCharacterReaction(reply));
+    if (speakReplies) clonedVoiceEngine.speakPhraseWithMode(reply, 'device').catch(() => {});
+  };
+
+  const handleSend = async (textToSend = inputText, retry = false) => {
     const text = textToSend.trim();
     if (!text || isSubmittingRef.current) return;
 
@@ -193,18 +237,17 @@ export default function ChatPanel({
     setErrorMessage('');
     setLastFailedMessage(null);
 
-    const newUserMsg = createChatMsg('msg', 'user', text);
-
-    // Build bounded conversation history from the PREVIOUS messages (before the new user msg),
-    // so the current user turn is not duplicated in both history[] and the message field.
-    const historyPayload = messages.slice(-6).map((m) => ({
+    // A retry reuses the existing user bubble and the same style preferences.
+    const history = retry ? messages.slice(0, -1) : messages;
+    const historyPayload = history.slice(-6).map((m) => ({
       role: m.sender === 'user' ? 'user' : 'assistant',
       content: m.text
     }));
 
-    const nextMessages = [...messages, newUserMsg];
-    setMessages(nextMessages);
-    setInputText('');
+    if (!retry) {
+      setMessages([...messages, createChatMsg('msg', 'user', text)]);
+      setInputText('');
+    }
     setIsTyping(true);
 
     const controller = new AbortController();
@@ -223,52 +266,27 @@ export default function ChatPanel({
           message: text,
           history: historyPayload,
           gfName,
-          ayushName
+          ayushName,
+          textingStyle: textingStyle.trim().slice(0, 400)
         }),
         signal: controller.signal
       });
 
       const data = await res.json().catch(() => null);
 
+      if (abortControllerRef.current !== controller) return;
       if (res.ok && data && data.ok) {
-        // Successful response (either from Live AI or server fallback)
-        const isOffline = !!data.isOfflineFallback;
-        setApiStatus(isOffline ? 'offline' : 'live');
-        if (data.provider) setActiveProvider(data.provider);
-
-        const replyText = data.reply;
-        const reaction = data.reaction || detectCharacterReaction(replyText);
-
-        const aiMsg = createChatMsg('reply', 'ayush', replyText, isOffline, data.provider || (isOffline ? 'offline' : 'ai'));
-
-        setMessages((prev) => [...prev, aiMsg]);
-        soundManager.playChime();
-        onAyushReply(replyText, reaction);
-
-        if (speakReplies) {
-          clonedVoiceEngine.speakPhraseWithMode(replyText, 'device').catch(() => {});
-        }
-      } else if (data && data.configured === false) {
-        // AI API key not configured on server: Seamless Smart Offline Fallback
-        setApiStatus('offline');
-        setActiveProvider('offline');
-        const fallback = generateOfflineFallback(text, gfName, ayushName);
-        const fallbackMsg = createChatMsg('reply', 'ayush', fallback.reply, true);
-
-        setMessages((prev) => [...prev, fallbackMsg]);
-        soundManager.playChime();
-        onAyushReply(fallback.reply, fallback.reaction);
+        showReply(data);
       } else {
-        // Fallback gracefully without leaving user in error
-        const fallback = generateOfflineFallback(text, gfName, ayushName);
-        const fallbackMsg = createChatMsg('reply', 'ayush', fallback.reply, true);
-        setMessages((prev) => [...prev, fallbackMsg]);
-        setApiStatus('offline');
-        setActiveProvider('offline');
-        soundManager.playChime();
-        onAyushReply(fallback.reply, fallback.reaction);
+        showReply(generateOfflineFallback(text, gfName, ayushName, lastReply));
       }
     } catch (err) {
+      if (abortControllerRef.current !== controller) return;
+      const banter = getBanterReply(text, ayushName, lastReply);
+      if (banter) {
+        showReply({ ...banter, isOfflineFallback: true });
+        return;
+      }
       console.warn('Chat request error, using fallback or allowing retry:', err.message);
       setLastFailedMessage(text);
       setErrorMessage(
@@ -277,85 +295,23 @@ export default function ChatPanel({
       soundManager.playBoing();
     } finally {
       clearTimeout(timeoutId);
-      abortControllerRef.current = null;
-      setIsTyping(false);
-      isSubmittingRef.current = false;
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+        setIsTyping(false);
+        isSubmittingRef.current = false;
+      }
     }
   };
 
   const handleUseOfflineFallback = () => {
     if (!lastFailedMessage) return;
-    const fallback = generateOfflineFallback(lastFailedMessage, gfName, ayushName);
-    const fallbackMsg = createChatMsg('reply', 'ayush', fallback.reply, true);
-    setMessages((prev) => [...prev, fallbackMsg]);
+    showReply(generateOfflineFallback(lastFailedMessage, gfName, ayushName, lastReply));
     setLastFailedMessage(null);
     setErrorMessage('');
-    soundManager.playChime();
-    onAyushReply(fallback.reply, fallback.reaction);
   };
 
   const handleRetry = () => {
-    if (!lastFailedMessage) return;
-    // The user bubble is already in the messages list from the first send attempt.
-    // We must NOT call handleSend() here — that would push a second identical user bubble.
-    // Instead, directly re-issue the API call with the current messages state.
-    const text = lastFailedMessage;
-    setLastFailedMessage(null);
-    setErrorMessage('');
-    setIsTyping(true);
-
-    const historyPayload = messages.slice(-7, -1).map((m) => ({
-      role: m.sender === 'user' ? 'user' : 'assistant',
-      content: m.text
-    }));
-
-    isSubmittingRef.current = true;
-
-    fetch('/api/chat', {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'x-app-client': 'annoying-ayush'
-      },
-      body: JSON.stringify({ message: text, history: historyPayload, gfName, ayushName }),
-      signal: AbortSignal.timeout(13000)
-    })
-      .then((res) => res.json().catch(() => null).then((data) => ({ res, data })))
-      .then(({ res, data }) => {
-        if (res.ok && data && data.ok) {
-          const isOffline = !!data.isOfflineFallback;
-          setApiStatus(isOffline ? 'offline' : 'live');
-          if (data.provider) setActiveProvider(data.provider);
-          const replyText = data.reply;
-          const reaction = data.reaction || detectCharacterReaction(replyText);
-          setMessages((prev) => [
-            ...prev,
-            createChatMsg('reply', 'ayush', replyText, isOffline, data.provider || (isOffline ? 'offline' : 'ai'))
-          ]);
-          soundManager.playChime();
-          onAyushReply(replyText, reaction);
-        } else {
-          const fallback = generateOfflineFallback(text, gfName, ayushName);
-          setMessages((prev) => [
-            ...prev,
-            createChatMsg('reply', 'ayush', fallback.reply, true)
-          ]);
-          setApiStatus('offline');
-          setActiveProvider('offline');
-          soundManager.playChime();
-          onAyushReply(fallback.reply, fallback.reaction);
-        }
-      })
-      .catch((err) => {
-        console.warn('Retry failed:', err.message);
-        setLastFailedMessage(text);
-        setErrorMessage('Still could not reach AI server. Tap "Use Offline Answer" to continue.');
-        soundManager.playBoing();
-      })
-      .finally(() => {
-        setIsTyping(false);
-        isSubmittingRef.current = false;
-      });
+    if (lastFailedMessage) handleSend(lastFailedMessage, true);
   };
 
   const handleKeyDown = (e) => {
@@ -377,7 +333,7 @@ export default function ChatPanel({
       <div className="chat-header">
         <div className="chat-header-identity">
           <div className="chat-avatar-wrapper">
-            <Bot size={18} className="chat-avatar-icon" />
+            <span className="toy toy-chat" aria-hidden="true" />
             <span className={`status-dot ${apiStatus === 'live' ? 'online' : 'offline'}`} />
           </div>
           <div>
@@ -392,8 +348,8 @@ export default function ChatPanel({
                   ⏳ Connecting...
                 </span>
               ) : (
-                <span className="status-badge offline-badge" title="Pre-programmed failover mode active.">
-                  📱 Pre-programmed Mode
+                <span className="status-badge offline-badge" title="Using saved replies while AI is unavailable.">
+                  📱 Offline replies
                 </span>
               )}
             </div>
@@ -456,8 +412,8 @@ export default function ChatPanel({
               <div className={`chat-bubble ${isUser ? 'user-bubble' : 'ayush-bubble'}`}>
                 <p className="bubble-text">{m.text}</p>
                 <div className="bubble-meta">
-                  {m.isOfflineFallback && !isUser && (
-                    <span className="offline-tag">Pre-programmed</span>
+                  {m.isOfflineFallback && !isUser && !m.id?.startsWith('welcome') && (
+                    <span className="offline-tag">Offline</span>
                   )}
                   <span className="bubble-time">
                     {new Date(m.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -512,7 +468,7 @@ export default function ChatPanel({
         <div ref={messagesEndRef} />
       </div>
 
-      <details className="chat-shortcuts">
+      <details name="chat-tools" className="chat-shortcuts">
         <summary>Quick replies &amp; emoji</summary>
         {/* Suggested Prompt Chips */}
         <div className="chat-suggested-chips">
@@ -544,6 +500,23 @@ export default function ChatPanel({
           ))}
         </div>
 
+      </details>
+
+      <details name="chat-tools" className="chat-style-settings">
+        <summary>My texting style</summary>
+        <label className="chat-style-label" htmlFor="chat-texting-style">
+          Add words, slang, or example messages you want Ayush to use.
+        </label>
+        <textarea
+          id="chat-texting-style"
+          className="chat-style-input"
+          value={textingStyle}
+          maxLength={400}
+          onChange={(event) => setTextingStyle(event.target.value)}
+          placeholder="Example: I say yaar and arey. Keep it short and casual."
+          rows={3}
+        />
+        <span className="chat-style-note">Saved on this device. Used as style guidance for AI replies.</span>
       </details>
 
       {/* Input Composer Bar */}

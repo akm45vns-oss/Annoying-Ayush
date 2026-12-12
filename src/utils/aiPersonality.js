@@ -5,16 +5,24 @@
  */
 
 import { formatDialogue } from './dialoguePools.js';
+import { getBanterReply } from './chatBanter.js';
 
 // Categorized fallback dialogue patterns
 const FALLBACK_CATEGORIES = {
+  veryHappy: [
+    'Areeee meri kida!! Ab toh party banti hai!',
+    'Meri hippopotamus!! Itna khush hoon na abhi, kya batau!',
+    'Yayyy elephant!! Idhar aao, ek bada sa hug!',
+    'Mere pyar Si butterfly!! Aaj toh smile hi nahi ruk rahi!',
+  ],
   missYou: [
-    "Aww, come here 🥺 Sending you the biggest virtual hug until I can annoy you properly in real life!",
+    'Meri Jaan, tumhari hi yaad aa rahi thi.',
+    "Arey, idhar aao. Virtual hug le lo, phir batao kya hua.",
     "I miss you more! Every single second without you is completely boring. ❤️",
     "Look at your screen... that's me sending 1,000 warm cuddles right to your heart! 🧸💕",
   ],
   annoying: [
-    "Mission accomplished 😌 But admit it, your day would be so boring without me!",
+    "Haan, thoda annoying hoon. Par tum bhi mujhe miss karogi!",
     "Hey! That's 'Ayush, your favorite human nuisance' to you! 😜",
     "Complain all you want, {gfName}, you're officially stuck with me forever! 🥰",
     "I'm not annoying, I'm just passionately dedicated to keeping you entertained! 😂✨",
@@ -36,7 +44,9 @@ const FALLBACK_CATEGORIES = {
     "Sending you infinite blankets, hot tea, and cozy vibes. I'm always on your team, {gfName}! 🧸💖",
   ],
   greetings: [
-    "Hey {gfName}! My virtual heart skipped a beat when you opened our chat! 🥰",
+    'Kuchu Kuchu, kya kar rahi ho?',
+    'Sona Babu, kaisa tha aaj ka din?',
+    "Arey {gfName}, aa gayi tum! Kya plan hai aaj ka? 🥰",
     "Look who decided to grace my screen with their beauty! What's on your mind? ✨",
     "Finally! I was getting lonely standing here in 3D! 😜💕",
   ],
@@ -47,8 +57,8 @@ const FALLBACK_CATEGORIES = {
   ],
   general: [
     "You always know how to make me smile through a screen, {gfName}. 🥰",
-    "Tell me everything! I'm all ears (and a cute cartoon hoodie). 👂✨",
-    "Whatever you do today, remember that you're adored by your favorite boy! 💖",
+    "Achha, ab properly batao kya hua. Main sun raha hoon. 👂✨",
+    "Haan, batao kya scene hai? Main sun raha hoon. 💖",
     "Haha you're too cute! Keep chatting with me, I love hearing from you. 🌸",
   ],
 };
@@ -76,13 +86,18 @@ export function detectCharacterReaction(text = '') {
 /**
  * Generate an offline fallback response based on user input keywords
  */
-export function generateOfflineFallback(userText = '', gfName = 'Babe', ayushName = 'Ayush') {
+export function generateOfflineFallback(userText = '', gfName = 'Babe', ayushName = 'Ayush', lastReply = '') {
+  const banter = getBanterReply(userText, ayushName, lastReply);
+  if (banter) return { ...banter, isOfflineFallback: true };
+
   const lower = userText.toLowerCase().trim();
   let pool = FALLBACK_CATEGORIES.general;
 
-  if (lower.includes('miss') || lower.includes('where are you') || lower.includes('wish you were here')) {
+  if (['extremely happy', 'so happy', 'super happy', 'really happy', 'best day', 'great news', 'got selected', 'i passed', 'we did it', 'got the job', 'finally done', 'yay'].some((phrase) => lower.includes(phrase))) {
+    pool = FALLBACK_CATEGORIES.veryHappy;
+  } else if (lower.includes('miss') || lower.includes('where are you') || lower.includes('wish you were here')) {
     pool = FALLBACK_CATEGORIES.missYou;
-  } else if (lower.includes('annoy') || lower.includes('stop') || lower.includes('dork') || lower.includes('idiot') || lower.includes('shut up')) {
+  } else if (lower.includes('annoy') || lower.includes('stop') || lower.includes('dork') || lower.includes('shut up')) {
     pool = FALLBACK_CATEGORIES.annoying;
   } else if (lower.includes('love') || lower.includes('adore') || lower.includes('cute') || lower.includes('sweet')) {
     pool = FALLBACK_CATEGORIES.loveYou;

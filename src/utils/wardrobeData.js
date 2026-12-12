@@ -19,7 +19,7 @@ export const WARDROBE_ITEMS = {
     item('shirt_check', 'Blue Check', '#7293aa', 'Checked fabric', 2)
   ],
   tshirt: [
-    item('tshirt_original', 'Original Top', '#b39ddb', 'Original fabric'),
+    item('tshirt_original', 'Lilac', '#b39ddb', 'Solid cotton'),
     item('tshirt_forest', 'Forest Green', '#34523e', 'Solid cotton'),
     item('tshirt_brick', 'Brick Red', '#943f32', 'Solid cotton'),
     item('tshirt_black', 'Black', '#292c32', 'Solid cotton'),

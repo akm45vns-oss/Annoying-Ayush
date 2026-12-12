@@ -35,8 +35,8 @@ function SingleHeart({ startPos, speed, scale, color, onComplete }) {
     const p = progressRef.current;
     if (meshRef.current) {
       // Float upward with subtle sway
-      meshRef.current.position.y = startPos[1] + p * 1.8;
-      meshRef.current.position.x = startPos[0] + Math.sin(p * 5 + startPos[0]) * 0.25;
+      meshRef.current.position.y = startPos[1] + p * 1.06;
+      meshRef.current.position.x = startPos[0] + Math.sin(p * 5 + startPos[0]) * 0.085;
       meshRef.current.position.z = startPos[2] + Math.cos(p * 4) * 0.15;
       
       // Gentle spin
@@ -86,17 +86,17 @@ export default function FloatingHearts({ burstTrigger = 0 }) {
         newHearts.push({
           id,
           startPos: [
-            (Math.random() - 0.5) * 0.8,
-            1.1 + Math.random() * 0.6,
+            (i % 2 ? 1 : -1) * (0.24 + Math.random() * 0.32),
+            0.1 + Math.random() * 0.2,
             0.2 + (Math.random() - 0.5) * 0.5
           ],
           speed: 0.6 + Math.random() * 0.4,
-          scale: 0.22 + Math.random() * 0.16,
+          scale: 0.09 + Math.random() * 0.1,
           color: colors[i % colors.length]
         });
       }
 
-      setHearts(prev => [...prev.slice(-18), ...newHearts]);
+      setHearts(prev => [...prev.slice(-9), ...newHearts]);
     }
   }, [burstTrigger, colors]);
 

@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { createCrewNeck } from './crewNeck.js';
 
 // Style the bundled garment shells in bind space so patterns follow animation.
 export function applyStudioOutfit(scene, outfit, top, pants, shoes) {
@@ -23,28 +24,20 @@ export function applyStudioOutfit(scene, outfit, top, pants, shoes) {
     restorers.push(() => { mesh.material = original; material.dispose(); });
   }
 
-  if (top.id !== 'tshirt_original') {
-    const buttonDown = outfit.top.startsWith('shirt_');
-    const sleeveEnd = buttonDown ? '1.0' : '0.36';
-    const cut = `
-      float neckline = 1.565 + 0.048 * smoothstep(0.0, 0.11, abs(garmentPos.x));
-      float cloth = step(abs(garmentPos.x), ${sleeveEnd});`;
-    dress(jacket, top, cut + `
-      if (cloth > 0.5) {
-        vec3 fabric = clothingColor;
-        ${top.pattern === 2 ? 'fabric *= 1.0 - 0.45 * max(smoothstep(0.72,0.88,cos(garmentPos.x*108.0)),smoothstep(0.72,0.88,cos(garmentPos.y*108.0)));' : ''}
-        ${top.pattern === 3 ? 'fabric *= mix(0.42,1.0,smoothstep(-0.1,0.1,cos(garmentPos.y*112.0)));' : ''}
-        ${buttonDown ? `if (garmentPos.z > 0.02) {
-          float seam = 1.0 - smoothstep(0.002,0.005,abs(garmentPos.x));
-          fabric *= 1.0 - 0.32*seam;
-          float button = (1.0-smoothstep(0.003,0.005,length(vec2(garmentPos.x,mod(garmentPos.y,0.065)-0.0325))));
-          fabric = mix(fabric,vec3(0.75),button);
-          if (abs(garmentPos.x)<0.077 && garmentPos.y>1.50+abs(abs(garmentPos.x)-0.044)*1.8) fabric *= 0.7;
-        }` : 'if (garmentPos.y > neckline - 0.014) fabric *= 0.72;'}
-        diffuseColor.rgb = fabric;
-      } else {
-        diffuseColor.rgb = vec3(0.38, 0.18, 0.09);
-      }`, cut + 'transformed -= normal * mix(0.017, 0.004, cloth);');
+  if (outfit.top.startsWith('tshirt_')) {
+    const visible = jacket.visible;
+    jacket.visible = false;
+    restorers.push(createCrewNeck(jacket, top), () => { jacket.visible = visible; });
+  } else {
+    dress(jacket, top, `
+      vec3 fabric = clothingColor;
+      ${top.pattern === 2 ? 'fabric *= 1.0 - 0.45 * max(smoothstep(0.72,0.88,cos(garmentPos.x*108.0)),smoothstep(0.72,0.88,cos(garmentPos.y*108.0)));' : ''}
+      if (garmentPos.z > 0.02) {
+        fabric *= 0.74 + 0.26 * smoothstep(0.004, 0.007, abs(garmentPos.x));
+        float button = length(vec2(garmentPos.x, mod(garmentPos.y, 0.065)-0.0325));
+        fabric = mix(vec3(0.78), fabric, smoothstep(0.003,0.005,button));
+      }
+      diffuseColor.rgb = fabric;`);
   }
   if (outfit.pants !== 'pants_original') {
     dress(trousers, pants, 'diffuseColor.rgb = clothingColor * (0.80 + 0.35 * diffuseColor.r);');

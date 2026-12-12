@@ -1,151 +1,37 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { X, Settings, Mic, Heart } from 'lucide-react';
+import React, { useRef } from 'react';
+import { Settings, Volume2, VolumeX } from 'lucide-react';
 import { soundManager } from '../utils/audioEffects';
 
-export default function Header({
-  onOpenSettings,
-  onOpenChat: _onOpenChat,
-  onUnlockSecretHeart,
-  daysTogether = null,
-  gfName = 'Babe',
-  ayushName = 'Ayush',
-  isListening = false,
-  onToggleListening = () => {},
-  _onOpenInstall = () => {}
-}) {
-  const [showInfo, setShowInfo] = useState(false);
-  const heartTapsRef = useRef(0);
-  const heartResetTimerRef = useRef(null);
-  const [heartBounce, setHeartBounce] = useState(false);
+export default function Header({ onOpenSettings, onUnlockSecretHeart, daysTogether, isMuted, onToggleMute }) {
+  const taps = useRef({ count: 0, last: 0 });
 
-  // Close info dialog on Escape key
-  useEffect(() => {
-    if (!showInfo) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setShowInfo(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showInfo]);
-
-  const handleHeartClick = () => {
+  function tapHeart() {
     soundManager.playPop();
-    setHeartBounce(true);
-    setTimeout(() => setHeartBounce(false), 300);
-
-    if (heartResetTimerRef.current) clearTimeout(heartResetTimerRef.current);
-    heartResetTimerRef.current = setTimeout(() => {
-      heartTapsRef.current = 0;
-    }, 3500);
-
-    heartTapsRef.current += 1;
-    if (heartTapsRef.current >= 5) {
-      heartTapsRef.current = 0;
-      if (onUnlockSecretHeart) {
-        onUnlockSecretHeart();
-      }
-    }
-  };
+    const now = Date.now();
+    const count = now - taps.current.last < 3500 ? taps.current.count + 1 : 1;
+    taps.current = { count: count % 5, last: now };
+    if (count === 5) onUnlockSecretHeart();
+  }
 
   return (
     <header className="game-header">
-      <div className="header-content">
-        <div className="title-group">
-          <div className="title-row">
-            <h1 className="game-title">
-              <button
-                type="button"
-                className={`heart-secret-btn ${heartBounce ? 'tapped' : ''}`}
-                onClick={handleHeartClick}
-                title="Tap my heart! 💖"
-                aria-label="Secret heart button"
-              >
-                <Heart size={21} fill="currentColor" aria-hidden="true" />
-              </button>
-              Annoying Ayush
-            </h1>
-          </div>
-          <p className="game-subtitle">
-            {daysTogether !== null
-              ? `Day ${daysTogether} Together 💕`
-              : `${ayushName}'s pocket avatar • for ${gfName} 💕`}
-          </p>
-        </div>
-
-        <div className="header-actions">
-          {/* Settings */}
-          <button
-            type="button"
-            className="icon-action-btn settings-toggle-btn"
-            onClick={() => {
-              soundManager.playPop();
-              if (onOpenSettings) onOpenSettings();
-            }}
-            title="Personalize settings"
-            aria-label="Open settings"
-          >
-            <Settings size={17} />
-          </button>
-
-          {/* Mic pill – compact, accessible voice repeat status */}
-          <button
-            type="button"
-            className={`header-mic-pill ${isListening ? 'active' : ''}`}
-            onClick={() => {
-              if (onToggleListening) onToggleListening();
-            }}
-            title={isListening ? 'Listening hands-free. Tap to pause.' : 'Voice repeat paused. Tap to enable.'}
-            aria-label="Toggle continuous voice repeat"
-            aria-pressed={isListening}
-          >
-            <Mic size={13} className={isListening ? 'mic-pulse' : ''} />
-            <span className="header-mic-text">{isListening ? 'Voice On' : 'Voice Off'}</span>
-          </button>
-        </div>
+      <div className="brand">
+        <h1 className="game-title">Annoying <span>Ayush</span></h1>
+        <button className="together" type="button" onClick={tapHeart} aria-label="Secret heart button">
+          <span className="toy toy-heart" aria-hidden="true" />
+          {daysTogether === null ? 'Together' : `${daysTogether} days together`}
+        </button>
       </div>
-
-      {showInfo && (
-        <div className="info-modal-backdrop" onClick={() => setShowInfo(false)}>
-          <div
-            className="info-modal-card"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="info-dialog-title"
-          >
-            <button
-              type="button"
-              className="modal-close-btn"
-              onClick={() => setShowInfo(false)}
-              aria-label="Close info dialog"
-            >
-              <X size={18} />
-            </button>
-            <div className="modal-heart-icon" aria-hidden="true">💌</div>
-            <h3 id="info-dialog-title">Hey {gfName}! 🥰</h3>
-            <p>
-              I made this game just for you. You can tap on me, tease me, poke me,
-              blow kisses, hug, cuddle, and blush whenever you miss me!
-            </p>
-            <p className="modal-subtext">
-              ✨ <strong>Tip:</strong> Tap the microphone tab to talk to me and hear me repeat in funny voices,
-              or tap ⚙️ settings to customize names and dates!
-            </p>
-            <button
-              type="button"
-              className="modal-action-btn"
-              onClick={() => {
-                soundManager.playChime();
-                setShowInfo(false);
-              }}
-            >
-              Play With {ayushName}! 💕
-            </button>
-          </div>
-        </div>
-      )}
+      <div className="header-actions">
+        <button type="button" className="round-control" onClick={onToggleMute}
+          aria-label={isMuted ? 'Turn sound on' : 'Mute sound'} title={isMuted ? 'Turn sound on' : 'Mute sound'}>
+          {isMuted ? <VolumeX /> : <Volume2 />}
+        </button>
+        <button className="round-control settings-toggle-btn" type="button" onClick={onOpenSettings}
+          aria-label="Open settings" title="Settings">
+          <Settings />
+        </button>
+      </div>
     </header>
   );
 }

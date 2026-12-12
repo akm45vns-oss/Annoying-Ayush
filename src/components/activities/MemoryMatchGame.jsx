@@ -2,13 +2,13 @@ import React, { useState } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { soundManager } from '../../utils/audioEffects';
 
-const CARD_PAIRS = ['💖', '🧸', '🌸', '👑', '🍭', '🐱'];
+const CARD_PAIRS = ['heart', 'bear', 'gift', 'cherries', 'notes', 'stars'];
 
 export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) {
   const [cards] = useState(() => (
     [...CARD_PAIRS, ...CARD_PAIRS]
       .sort(() => Math.random() - 0.5)
-      .map((emoji, index) => ({ id: index, emoji }))
+      .map((art, index) => ({ id: index, art }))
   ));
   const [flipped, setFlipped] = useState([]);
   const [matched, setMatched] = useState([]);
@@ -25,7 +25,7 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
     if (newFlipped.length === 2) {
       setMoves((m) => m + 1);
       const [firstIdx, secondIdx] = newFlipped;
-      if (cards[firstIdx].emoji === cards[secondIdx].emoji) {
+      if (cards[firstIdx].art === cards[secondIdx].art) {
         soundManager.playChime();
         setMatched((prev) => {
           const updated = [...prev, firstIdx, secondIdx];
@@ -84,11 +84,11 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
                   type="button"
                   className={`memory-card ${isRevealed ? 'flipped' : ''} ${matched.includes(idx) ? 'matched' : ''}`}
                   onClick={() => handleCardClick(idx)}
-                  aria-label={`Card ${idx + 1}`}
+                  aria-label={`Card ${idx + 1}${flipped.includes(idx) || matched.includes(idx) ? ", " + card.art : ""}`}
                 >
                   <div className="card-inner">
-                    <div className="card-front">❓</div>
-                    <div className="card-back">{card.emoji}</div>
+                    <div className="card-front" aria-hidden="true">?</div>
+                    <div className="card-back"><span className={`toy toy-${card.art}`} aria-hidden="true" /></div>
                   </div>
                 </button>
               );

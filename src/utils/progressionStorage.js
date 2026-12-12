@@ -32,7 +32,7 @@ export const INITIAL_PROGRESSION = {
     'cuddle'
   ],
   wardrobe: {
-    equipped: normalizeWardrobe(),
+    equipped: normalizeWardrobe({ top: 'shirt_navy', pants: 'pants_beige', shoes: 'shoes_white' }),
     owned: Object.values(WARDROBE_ITEMS).flat().map(item => item.id)
   },
   room: {

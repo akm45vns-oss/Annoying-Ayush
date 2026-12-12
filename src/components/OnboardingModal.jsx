@@ -26,14 +26,14 @@ export default function OnboardingModal({
       highlight: 'Multi-Zone 3D Touch'
     },
     {
-      title: 'Voice Repeat (Talking Tom Style)',
-      desc: 'Tap the microphone or enable Voice to hear Ayush repeat your speech in real-time in his funny, charming voice!',
+      title: 'Talk to Ayush',
+      desc: 'Tap Talk and allow microphone access. Say something, then pause to hear Ayush repeat it.',
       icon: '🎙️',
       highlight: 'Hands-Free Voice Echo'
     },
     {
       title: 'Play & Romance + AI Chat',
-      desc: 'Use the two primary buttons to trigger kisses, hugs, cuddles, and love notes, or open AI Chat for witty conversations!',
+      desc: 'Choose Play & Romance for a kiss or a love note. Open AI Chat to send a message in your own style.',
       icon: '💬',
       highlight: 'Unlimited Fun & Love'
     }

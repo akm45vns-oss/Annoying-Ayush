@@ -29,7 +29,8 @@ export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
       const colors = ['#ff80ab', '#80d8ff', '#ffd180', '#b9f6ca', '#ea80fc'];
       const newBubble = {
         id: Math.random() + Date.now(),
-        x: Math.floor(10 + Math.random() * 80),
+        x: Math.floor(14 + Math.random() * 72),
+        y: Math.floor(4 + Math.random() * 56),
         color: colors[Math.floor(Math.random() * colors.length)],
         size: Math.floor(45 + Math.random() * 30),
         speed: 3 + Math.random() * 3
@@ -91,6 +92,7 @@ export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
                 className="floating-bubble"
                 style={{
                   left: `${b.x}%`,
+                  '--bubble-y': `${b.y}%`,
                   width: `${b.size}px`,
                   height: `${b.size}px`,
                   backgroundColor: b.color + '44',

@@ -1,8 +1,9 @@
-import React, { useRef, useEffect, useMemo } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF, useAnimations } from '@react-three/drei';
 import * as THREE from 'three';
 import { SkeletonUtils } from 'three-stdlib';
+import { createArmPoses } from '../utils/armPoses';
 import { applyStudioOutfit } from '../utils/studioOutfit';
 import { normalizeWardrobe, getWardrobeItemById } from '../utils/wardrobeData';
 
@@ -23,16 +24,16 @@ import { normalizeWardrobe, getWardrobeItemById } from '../utils/wardrobeData';
 export default function CustomAyushModel({
   modelUrl = '/models/ayush.glb',
   currentAction = 'idle',
-  onTapPart = () => {},
+  onTouchZone,
+  reducedMotion,
   setIsHovered = () => {},
-  talkingVolume = 0,
+  volumeRef,
   equippedWardrobe = {}
 }) {
   const groupRef = useRef();
   const modelRef = useRef();
-  const bonesRef = useRef({});
   const morphMeshesRef = useRef([]);
-  const tapPartRef = useRef('body');
+
 
   // Load GLTF / GLB model
   const gltf = useGLTF(modelUrl);
@@ -48,8 +49,6 @@ export default function CustomAyushModel({
 
     clone.traverse((child) => {
       if (child.isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
         // High-definition texture filtering & anisotropic sharpening
         if (child.material) {
           ['map', 'normalMap', 'roughnessMap', 'metalnessMap'].forEach((mapName) => {
@@ -111,6 +110,33 @@ export default function CustomAyushModel({
     clone.position.z = -center.z;
     clone.position.y = -0.88 - bottomY;
 
+    // Set the planted stance in model axes. The leg bones have mirrored local
+    // axes, so adding the same local Euler offsets twists one knee inward.
+    if (clone.getObjectByName('wardrobe_trousers')) {
+      for (const [side, sign] of [['Left', 1], ['Right', -1]]) {
+        for (const [joint, pitch, yaw, roll] of [
+          ['UpLeg', -0.048, 0.045 * sign, 0.073 * sign],
+          ['Leg', 0.094, 0, 0],
+          ['Foot', -0.046, 0.025 * sign, -0.073 * sign]
+        ]) {
+          const bone = clone.getObjectByName(side + joint);
+          const parent = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+          const offset = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, roll));
+          bone.quaternion.premultiply(parent.clone().invert().multiply(offset).multiply(parent));
+        }
+      }
+      clone.position.y -= 0.003 * scaleFactor;
+      for (const side of ['Left', 'Right']) {
+        // Soften the straight fingers in the T-pose, curling toward the palm.
+        for (const [i, finger] of ['Index', 'Middle', 'Ring', 'Pinky'].entries()) {
+          for (const [joint, curl] of [[1,.08], [2,.31], [3,.18]]) {
+            const bone = clone.getObjectByName(side + 'Hand' + finger + joint);
+            if (bone) bone.rotateX(curl + .032 * i);
+          }
+        }
+      }
+    }
+
     // Immediately apply natural relaxed arm pose to cloned hierarchy so first frame is already resting
     const la = clone.getObjectByName('LeftArm');
     const ra = clone.getObjectByName('RightArm');
@@ -150,34 +176,36 @@ export default function CustomAyushModel({
       }
     });
 
-    // Establish resting natural arm pose
-    if (b.leftArm) b.leftArm.rotation.set(1.42, 0.08, -0.04);
-    if (b.rightArm) b.rightArm.rotation.set(1.40, -0.10, 0.04);
-    if (b.leftForeArm) b.leftForeArm.rotation.set(0.20, 0, 0);
-    if (b.rightForeArm) b.rightForeArm.rotation.set(0.20, 0, 0);
-    if (b.head) b.head.rotation.set(0.03, 0.02, 0.02);
-
     b.spineRest = b.spine?.rotation.clone();
+    if (clonedScene.getObjectByName('wardrobe_trousers') && b.spine &&
+        b.leftArm && b.rightArm && b.leftForeArm && b.rightForeArm && b.leftHand && b.rightHand) {
+      b.poseArms = createArmPoses(b);
+    }
     return b;
   }, [clonedScene]);
 
-  // Keep bonesRef and morphMeshes in sync for per-frame animation loops
+  // Resolve blend-shape names only once, outside the render loop.
   useEffect(() => {
-    bonesRef.current = bones;
     if (!clonedScene) return;
 
     const morphs = [];
     clonedScene.traverse((child) => {
       if (child.isMesh && child.morphTargetDictionary && child.morphTargetInfluences) {
-        morphs.push(child);
+        const indices = names => names.map(name => child.morphTargetDictionary[name]).filter(i => i !== undefined);
+        morphs.push({
+          influences: child.morphTargetInfluences,
+          blink: indices(['eyeBlinkLeft', 'eyeBlinkRight', 'eyesClosed', 'blink', 'Blink_Left', 'Blink_Right']),
+          mouth: indices(['mouthOpen', 'jawOpen', 'viseme_aa', 'viseme_O', 'mouth_open', 'MouthOpen']),
+          smile: indices(['mouthSmileLeft', 'mouthSmileRight', 'smile', 'Smile'])
+        });
       }
     });
     morphMeshesRef.current = morphs;
-  }, [clonedScene, bones]);
+  }, [clonedScene]);
 
   // Outfit surfaces use the original skinned geometry, with independent fabrics
   // for the top, trousers and shoes. The rest-position coordinates follow the rig.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const outfit = normalizeWardrobe(equippedWardrobe);
     const top = getWardrobeItemById(outfit.top);
     const pants = getWardrobeItemById(outfit.pants);
@@ -235,74 +263,19 @@ export default function CustomAyushModel({
   // Setup animations if present
   const { actions, names } = useAnimations(animations, groupRef);
 
-  // Play animation clips: only play energetic clip during dance;
-  // stop and reset all clips during idle and romantic interactions so the character stands naturally!
+  // Custom imports can supply their own dance clip. The bundled model only
+  // contains a walk cycle, so its dance is driven by the planted rig below.
   useEffect(() => {
-    if (!actions || names.length === 0) return;
+    if (bones.poseArms || reducedMotion || currentAction !== 'dance' || !names.length) return;
+    const clip = actions[names[0]];
+    clip?.reset().fadeIn(0.25).play();
+    return () => clip?.stop();
+  }, [currentAction, actions, names, reducedMotion, bones]);
 
-    if (currentAction === 'dance') {
-      const activeClip = actions['WalkAndTalk'] || actions[names[0]];
-      if (activeClip) {
-        activeClip.setEffectiveTimeScale(0.9);
-        activeClip.reset().fadeIn(0.25).play();
-      }
-      return () => {
-        if (activeClip) activeClip.fadeOut(0.25);
-      };
-    }
-
-    // Stop and reset all animation clips immediately so WalkAndTalk never bleeds into idle or romantic actions
-    Object.values(actions).forEach(act => {
-      if (act) {
-        act.stop();
-        act.reset();
-      }
-    });
-  }, [currentAction, actions, names]);
-
-  // Long press timer tracking for tap vs hug
-  const pointerDownTimerRef = useRef(null);
-  const isLongPressRef = useRef(false);
-
-  useEffect(() => {
-    return () => {
-      if (pointerDownTimerRef.current) {
-        clearTimeout(pointerDownTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handlePointerDown = (e, part) => {
+  function handlePointerDown(e, part) {
     e.stopPropagation();
-    isLongPressRef.current = false;
-    tapPartRef.current = part;
-
-    if (pointerDownTimerRef.current) clearTimeout(pointerDownTimerRef.current);
-    pointerDownTimerRef.current = setTimeout(() => {
-      isLongPressRef.current = true;
-      onTapPart('longpress');
-    }, 520);
-  };
-
-  const handlePointerUp = (e, part) => {
-    e.stopPropagation();
-    if (pointerDownTimerRef.current) {
-      clearTimeout(pointerDownTimerRef.current);
-      pointerDownTimerRef.current = null;
-    }
-    if (!isLongPressRef.current) {
-      onTapPart(part);
-    }
-    isLongPressRef.current = false;
-  };
-
-  const handlePointerCancel = () => {
-    if (pointerDownTimerRef.current) {
-      clearTimeout(pointerDownTimerRef.current);
-      pointerDownTimerRef.current = null;
-    }
-    isLongPressRef.current = false;
-  };
+    onTouchZone(part);
+  }
 
   // Blinking state for blend shapes
   const blinkTimerRef = useRef(0);
@@ -311,7 +284,9 @@ export default function CustomAyushModel({
 
   // Per-frame procedural animation, lip-sync, and secondary physics
   useFrame((state, delta) => {
-    const t = state.clock.getElapsedTime();
+    const talkingVolume = volumeRef?.current ?? 0;
+    delta = Math.min(delta, 0.05);
+    const t = reducedMotion ? 0 : state.clock.elapsedTime;
 
     // 1. Natural Blinking Cycle for Morph Targets
     blinkTimerRef.current += delta;
@@ -337,272 +312,28 @@ export default function CustomAyushModel({
         speechMouthOpen = Math.abs(Math.sin(t * 16)) * 0.75;
       }
 
-      morphMeshes.forEach((mesh) => {
-        const dict = mesh.morphTargetDictionary;
-        const influences = mesh.morphTargetInfluences;
-        if (!dict || !influences) return;
-
-        // Apply Blinking
-        const blinkIndices = [
-          dict['eyeBlinkLeft'], dict['eyeBlinkRight'],
-          dict['eyesClosed'], dict['blink'], dict['Blink_Left'], dict['Blink_Right']
-        ].filter((i) => i !== undefined);
-
-        blinkIndices.forEach((idx) => {
-          influences[idx] = THREE.MathUtils.damp(influences[idx], blinkInfluence, 18, delta);
-        });
-
-        // Apply Mouth Open / Jaw Open
-        const mouthIndices = [
-          dict['mouthOpen'], dict['jawOpen'], dict['viseme_aa'],
-          dict['viseme_O'], dict['mouth_open'], dict['MouthOpen']
-        ].filter((i) => i !== undefined);
-
-        mouthIndices.forEach((idx) => {
-          influences[idx] = THREE.MathUtils.damp(influences[idx], speechMouthOpen, 15, delta);
-        });
-
-        // Apply Smile for laugh/kiss/happy
-        const isSmiling = (currentAction === 'laugh' || currentAction === 'kiss' || currentAction === 'happy') ? 0.85 : 0.0;
-        const smileIndices = [
-          dict['mouthSmileLeft'], dict['mouthSmileRight'],
-          dict['smile'], dict['Smile']
-        ].filter((i) => i !== undefined);
-
-        smileIndices.forEach((idx) => {
-          influences[idx] = THREE.MathUtils.damp(influences[idx], isSmiling, 10, delta);
-        });
-      });
+      const smileAmount = ['laugh', 'kiss', 'happy', 'hug'].includes(currentAction) ? 0.85 : 0.1;
+      updateExpressions(morphMeshes, blinkInfluence, speechMouthOpen, smileAmount, delta);
     }
 
     // 3. Humanoid Armature Animation (Head, Jaw & Procedural Arms/Body)
-    const bones = bonesRef.current;
-    const isClipRunning = actions && Object.values(actions).some(act => act && act.isRunning());
+    const isClipRunning = !bones.poseArms && names.length > 0 && currentAction === 'dance' && actions[names[0]]?.isRunning();
 
-    // Head nods & emotional tilt (always active, as WalkAndTalk has no head track)
-    // Warm, romantic head posture & tilt (subtle and affectionate, not exaggerated)
-    if (bones.head) {
-      const idleHeadSway = Math.sin(t * 1.5) * 0.015;
-      const breatheHead = Math.sin(t * 2.2) * 0.012;
-
-      let targetHeadRotX = breatheHead + 0.03; // natural gentle forward tilt
-      let targetHeadRotY = idleHeadSway + 0.02; // warm attentive gaze
-      let targetHeadRotZ = 0.02; // sweet romantic tilt
-
-      if (talkingVolume > 0.05 || currentAction === 'talking') {
-        const speechBeat = Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7));
-        targetHeadRotX = 0.03 + speechBeat * 0.04;
-        targetHeadRotY = Math.sin(t * 0.9) * 0.025;
-      } else if (currentAction === 'kiss') {
-        targetHeadRotX = -0.04;
-        targetHeadRotY = 0.03;
-      } else if (currentAction === 'hug') {
-        targetHeadRotX = 0.04;
-        targetHeadRotY = -0.02;
-        targetHeadRotZ = 0.03;
-      } else if (currentAction === 'blush') {
-        targetHeadRotX = 0.09;
-        targetHeadRotY = 0.04;
-        targetHeadRotZ = 0.06;
-      } else if (currentAction === 'laugh') {
-        const giggle = Math.sin(t * 4) * 0.03;
-        targetHeadRotX = -0.06 + giggle;
-      } else if (currentAction === 'surprised') {
-        targetHeadRotX = -0.08;
-      } else if (currentAction === 'annoyed') {
-        targetHeadRotY = 0.15;
-        targetHeadRotX = -0.03;
-      } else if (currentAction === 'sleeping') {
-        targetHeadRotX = 0.22;
-        targetHeadRotY = 0;
-        targetHeadRotZ = 0.04;
-      } else if (currentAction === 'celebrating') {
-        targetHeadRotX = -0.12 + Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7)) * 0.04;
-        targetHeadRotY = 0;
-      } else if (currentAction === 'thinking') {
-        targetHeadRotX = -0.06;
-        targetHeadRotY = -0.10;
-        targetHeadRotZ = 0.08;
-      } else if (currentAction === 'sad') {
-        targetHeadRotX = 0.18;
-        targetHeadRotY = 0;
-      } else if (currentAction === 'listening') {
-        targetHeadRotX = 0.02;
-        targetHeadRotY = -0.12;
-        targetHeadRotZ = 0.07;
-      } else if (currentAction === 'eating') {
-        targetHeadRotX = 0.06;
-        targetHeadRotY = 0;
-      } else if (currentAction === 'hurt_comical') {
-        targetHeadRotX = -0.08 + Math.sin(t * 4) * 0.06;
-        targetHeadRotY = Math.cos(t * 4) * 0.06;
-      }
-
-      bones.head.rotation.x = THREE.MathUtils.damp(bones.head.rotation.x, targetHeadRotX, 8, delta);
-      bones.head.rotation.y = THREE.MathUtils.damp(bones.head.rotation.y, targetHeadRotY, 8, delta);
-      bones.head.rotation.z = THREE.MathUtils.damp(bones.head.rotation.z, targetHeadRotZ, 8, delta);
-    }
-
-    // Jaw bone speech modulation
-    if (bones.jaw) {
-      const extraJaw = Math.min(0.18, talkingVolume * 0.32);
-      bones.jaw.rotation.x = THREE.MathUtils.damp(bones.jaw.rotation.x, extraJaw, 15, delta);
-    }
-
-    // Procedural Arms/Body when no baked animation clip is actively playing (natural relaxed standing idle)
-    if (!isClipRunning && bones.leftArm && bones.rightArm) {
-      // Natural resting arm pose:
-      // Relax shoulders and keep a slight, asymmetric elbow bend.
-      // Rotating Y by +/-0.15 angles hands naturally toward hips.
-      // Note: Clavicles (LeftShoulder/RightShoulder) stay at natural bind orientation and are never zeroed.
-      let targetLeftArmX = 1.42;
-      let targetRightArmX = 1.40;
-      let targetLeftArmY = 0.08;
-      let targetRightArmY = -0.10;
-      let targetLeftArmZ = -0.05;
-      let targetRightArmZ = 0.05;
-
-      let targetLeftForeArmX = 0.20;
-      let targetRightForeArmX = 0.22;
-
-      const idleArmSway = Math.sin(t * 1.2) * 0.015;
-      const breathe = Math.sin(t * 2.2) * 0.03;
-
-      targetLeftArmX += breathe * 0.12 + idleArmSway;
-      targetRightArmX += breathe * 0.12 - idleArmSway;
-
-      if (talkingVolume > 0.05 || currentAction === 'talking') {
-        // Conversational gesture: gentle right arm gesture, left arm resting beside hip
-        const speechBeat = Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7));
-        targetRightArmX = 1.32 - Math.min(0.19, talkingVolume * 0.22) + speechBeat * 0.025;
-        targetRightArmY = -0.15;
-        targetRightArmZ = 0.05;
-        targetRightForeArmX = 0.30 + talkingVolume * 0.16 + speechBeat * 0.035;
-      } else if (currentAction === 'kiss') {
-        // Affectionate kiss: right hand gently rises towards chin/lips
-        targetRightArmX = 0.65;
-        targetRightArmY = -0.20;
-        targetRightArmZ = 0.15;
-        targetRightForeArmX = 1.10;
-      } else if (currentAction === 'hug') {
-        // Warm embrace: both arms open and come forward gently
-        targetLeftArmX = 0.70;
-        targetRightArmX = 0.70;
-        targetLeftArmY = 0.30;
-        targetRightArmY = -0.30;
-        targetLeftArmZ = 0.10;
-        targetRightArmZ = -0.10;
-        targetLeftForeArmX = 0.55;
-        targetRightForeArmX = 0.55;
-      } else if (currentAction === 'blush') {
-        // Shy romantic blush: right hand gently touches chest/heart
-        targetRightArmX = 0.85;
-        targetRightArmY = -0.15;
-        targetRightArmZ = 0.10;
-        targetRightForeArmX = 0.85;
-      } else if (currentAction === 'laugh') {
-        // Cheerful romantic laugh: gentle torso giggle, arms relaxed with tiny bounce
-        const giggle = Math.sin(t * 5) * 0.03;
-        targetLeftArmX = 1.28 + giggle;
-        targetRightArmX = 1.28 + giggle;
-        targetLeftForeArmX = 0.38;
-        targetRightForeArmX = 0.38;
-      } else if (currentAction === 'surprised') {
-        // Playful surprise: subtle forearm raise with open posture
-        targetLeftArmX = 1.10;
-        targetRightArmX = 1.10;
-        targetLeftForeArmX = 0.50;
-        targetRightForeArmX = 0.50;
-      } else if (currentAction === 'sleeping') {
-        // Relaxed resting arms beside torso
-        targetLeftArmX = 1.35;
-        targetRightArmX = 1.35;
-      } else if (currentAction === 'celebrating') {
-        // Both arms joyfully raised high
-        targetLeftArmX = 0.20;
-        targetRightArmX = 0.20;
-        targetLeftArmY = 0.40;
-        targetRightArmY = -0.40;
-        targetLeftForeArmX = 0.85;
-        targetRightForeArmX = 0.85;
-      } else if (currentAction === 'thinking') {
-        // Right hand to chin, left arm resting
-        targetRightArmX = 0.60;
-        targetRightArmY = -0.25;
-        targetRightArmZ = 0.20;
-        targetRightForeArmX = 1.25;
-      } else if (currentAction === 'sad') {
-        targetLeftArmX = 1.35;
-        targetRightArmX = 1.35;
-        targetLeftForeArmX = 0.20;
-        targetRightForeArmX = 0.20;
-      } else if (currentAction === 'listening') {
-        // Attentive lean, right hand raised slightly toward ear
-        targetRightArmX = 0.75;
-        targetRightArmY = -0.20;
-        targetRightForeArmX = 0.90;
-      } else if (currentAction === 'eating') {
-        // Right hand to mouth rhythm
-        const chew = Math.sin(t * 3) * 0.05;
-        targetRightArmX = 0.55 + chew;
-        targetRightForeArmX = 1.35;
-      } else if (currentAction === 'wave') {
-        // Wave right hand
-        const waveSway = Math.sin(t * 4) * 0.25;
-        targetRightArmX = 0.40;
-        targetRightArmY = -0.30;
-        targetRightArmZ = waveSway;
-        targetRightForeArmX = 1.10;
-      } else if (currentAction === 'hurt_comical') {
-        // Stagger back
-        targetLeftArmX = 0.80;
-        targetRightArmX = 0.80;
-        targetLeftForeArmX = 0.60;
-        targetRightForeArmX = 0.60;
-      }
-
-      bones.leftArm.rotation.x = THREE.MathUtils.damp(bones.leftArm.rotation.x, targetLeftArmX, 8, delta);
-      bones.leftArm.rotation.y = THREE.MathUtils.damp(bones.leftArm.rotation.y, targetLeftArmY, 8, delta);
-      bones.leftArm.rotation.z = THREE.MathUtils.damp(bones.leftArm.rotation.z, targetLeftArmZ, 8, delta);
-
-      bones.rightArm.rotation.x = THREE.MathUtils.damp(bones.rightArm.rotation.x, targetRightArmX, 8, delta);
-      bones.rightArm.rotation.y = THREE.MathUtils.damp(bones.rightArm.rotation.y, targetRightArmY, 8, delta);
-      bones.rightArm.rotation.z = THREE.MathUtils.damp(bones.rightArm.rotation.z, targetRightArmZ, 8, delta);
-
-      if (bones.leftForeArm) {
-        bones.leftForeArm.rotation.x = THREE.MathUtils.damp(bones.leftForeArm.rotation.x, targetLeftForeArmX, 8, delta);
-      }
-      if (bones.rightForeArm) {
-        bones.rightForeArm.rotation.x = THREE.MathUtils.damp(bones.rightForeArm.rotation.x, targetRightForeArmX, 8, delta);
-      }
-
-      if (bones.spine) {
-        bones.spine.rotation.z = THREE.MathUtils.damp(bones.spine.rotation.z, bones.spineRest.z + Math.sin(t * 0.54) * 0.018, 3, delta);
-        bones.spine.rotation.y = THREE.MathUtils.damp(bones.spine.rotation.y, bones.spineRest.y + Math.sin(t * 0.81 + 0.7) * 0.025, 3, delta);
-        bones.spine.rotation.x = THREE.MathUtils.damp(bones.spine.rotation.x, bones.spineRest.x + breathe * 0.5, 3, delta);
-      }
-    }
+    animateRig(bones, currentAction, talkingVolume, isClipRunning, t, delta, reducedMotion);
 
     // Keep the feet planted; breathing and weight shifts happen in the torso.
     if (groupRef.current) groupRef.current.position.y = 0;
   });
 
   return (
-    <group 
-      ref={groupRef}
-      onPointerOver={() => setIsHovered(true)}
-      onPointerOut={() => setIsHovered(false)}
-    >
-      {/* The Rigged 3D Cloned Model */}
+    <group ref={groupRef}>
       <primitive ref={modelRef} object={clonedScene} />
-
-{/* Invisible Interactive Hitboxes covering Head, Cheeks/Face, Torso, Belly, Hands, and Feet */}
+      {/* Keep the animated meshes out of pointer raycasts and touch zones out of the render pass. */}
+      <group visible={false} onPointerOver={() => setIsHovered(true)} onPointerOut={() => setIsHovered(false)}>
       {/* Head hitbox */}
       <mesh
         position={[0, 1.08, 0.04]}
         onPointerDown={(e) => handlePointerDown(e, 'head')}
-        onPointerUp={(e) => handlePointerUp(e, 'head')}
-        onPointerCancel={handlePointerCancel}
       >
         <sphereGeometry args={[0.28, 12, 12]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -610,10 +341,8 @@ export default function CustomAyushModel({
 
       {/* Cheeks/Nose hitbox */}
       <mesh
-        position={[0, 0.98, 0.16]}
+        position={[0, 1.04, 0.25]}
         onPointerDown={(e) => handlePointerDown(e, 'cheeks')}
-        onPointerUp={(e) => handlePointerUp(e, 'cheeks')}
-        onPointerCancel={handlePointerCancel}
       >
         <boxGeometry args={[0.3, 0.18, 0.18]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -623,8 +352,6 @@ export default function CustomAyushModel({
       <mesh
         position={[0, 0.55, 0]}
         onPointerDown={(e) => handlePointerDown(e, 'body')}
-        onPointerUp={(e) => handlePointerUp(e, 'body')}
-        onPointerCancel={handlePointerCancel}
       >
         <cylinderGeometry args={[0.32, 0.35, 0.45, 12]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -634,8 +361,6 @@ export default function CustomAyushModel({
       <mesh
         position={[0, 0.25, 0.12]}
         onPointerDown={(e) => handlePointerDown(e, 'belly')}
-        onPointerUp={(e) => handlePointerUp(e, 'belly')}
-        onPointerCancel={handlePointerCancel}
       >
         <sphereGeometry args={[0.18, 10, 10]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -645,8 +370,6 @@ export default function CustomAyushModel({
       <mesh
         position={[-0.32, 0.05, 0.05]}
         onPointerDown={(e) => handlePointerDown(e, 'hand')}
-        onPointerUp={(e) => handlePointerUp(e, 'hand')}
-        onPointerCancel={handlePointerCancel}
       >
         <sphereGeometry args={[0.14, 8, 8]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -656,8 +379,6 @@ export default function CustomAyushModel({
       <mesh
         position={[0.32, 0.05, 0.05]}
         onPointerDown={(e) => handlePointerDown(e, 'hand')}
-        onPointerUp={(e) => handlePointerUp(e, 'hand')}
-        onPointerCancel={handlePointerCancel}
       >
         <sphereGeometry args={[0.14, 8, 8]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
@@ -667,14 +388,235 @@ export default function CustomAyushModel({
       <mesh
         position={[0, -0.78, 0.08]}
         onPointerDown={(e) => handlePointerDown(e, 'feet')}
-        onPointerUp={(e) => handlePointerUp(e, 'feet')}
-        onPointerCancel={handlePointerCancel}
       >
         <boxGeometry args={[0.42, 0.18, 0.28]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
+      </group>
     </group>
   );
+}
+
+// These mutations are confined to the cloned Three.js objects, outside React's render.
+function updateExpressions(meshes, blinkAmount, opening, smileAmount, delta) {
+  for (const { influences, blink, mouth, smile } of meshes) {
+    for (const i of blink) influences[i] = THREE.MathUtils.damp(influences[i], blinkAmount, 18, delta);
+    for (const i of mouth) influences[i] = THREE.MathUtils.damp(influences[i], opening, 15, delta);
+    for (const i of smile) influences[i] = THREE.MathUtils.damp(influences[i], smileAmount, 10, delta);
+  }
+}
+
+function animateRig(bones, currentAction, talkingVolume, isClipRunning, t, delta, reducedMotion) {
+  // Warm, romantic head posture & tilt (subtle and affectionate, not exaggerated)
+  if (bones.head) {
+    const idleHeadSway = Math.sin(t * 1.5) * 0.015;
+    const breatheHead = Math.sin(t * 2.2) * 0.012;
+
+    let targetHeadRotX = breatheHead + 0.03; // natural gentle forward tilt
+    let targetHeadRotY = idleHeadSway + 0.02; // warm attentive gaze
+    let targetHeadRotZ = 0.02; // sweet romantic tilt
+
+    if (talkingVolume > 0.05 || currentAction === 'talking') {
+      const speechBeat = Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7));
+      targetHeadRotX = 0.03 + speechBeat * 0.04;
+      targetHeadRotY = Math.sin(t * 0.9) * 0.025;
+    } else if (currentAction === 'kiss') {
+      targetHeadRotX = -0.04;
+      targetHeadRotY = 0.03;
+    } else if (currentAction === 'hug' || currentAction === 'cuddle') {
+      targetHeadRotX = 0.04;
+      targetHeadRotY = -0.02;
+      targetHeadRotZ = 0.03;
+    } else if (currentAction === 'blush' || currentAction === 'loveNote') {
+      targetHeadRotX = 0.09;
+      targetHeadRotY = 0.04;
+      targetHeadRotZ = 0.06;
+    } else if (currentAction === 'laugh') {
+      const giggle = Math.sin(t * 4) * 0.03;
+      targetHeadRotX = -0.06 + giggle;
+    } else if (currentAction === 'surprised') {
+      targetHeadRotX = -0.08;
+    } else if (currentAction === 'annoyed') {
+      targetHeadRotY = 0.15;
+      targetHeadRotX = -0.03;
+    } else if (currentAction === 'sleeping') {
+      targetHeadRotX = 0.22;
+      targetHeadRotY = 0;
+      targetHeadRotZ = 0.04;
+    } else if (currentAction === 'celebrating') {
+      targetHeadRotX = -0.12 + Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7)) * 0.04;
+      targetHeadRotY = 0;
+    } else if (currentAction === 'thinking') {
+      targetHeadRotX = -0.06;
+      targetHeadRotY = -0.10;
+      targetHeadRotZ = 0.08;
+    } else if (currentAction === 'sad') {
+      targetHeadRotX = 0.18;
+      targetHeadRotY = 0;
+    } else if (currentAction === 'listening') {
+      targetHeadRotX = 0.02;
+      targetHeadRotY = -0.12;
+      targetHeadRotZ = 0.07;
+    } else if (currentAction === 'eating') {
+      targetHeadRotX = 0.06;
+      targetHeadRotY = 0;
+    } else if (currentAction === 'hurt_comical') {
+      targetHeadRotX = -0.08 + Math.sin(t * 4) * 0.06;
+      targetHeadRotY = Math.cos(t * 4) * 0.06;
+    }
+
+    bones.head.rotation.x = THREE.MathUtils.damp(bones.head.rotation.x, targetHeadRotX, 8, delta);
+    bones.head.rotation.y = THREE.MathUtils.damp(bones.head.rotation.y, targetHeadRotY, 8, delta);
+    bones.head.rotation.z = THREE.MathUtils.damp(bones.head.rotation.z, targetHeadRotZ, 8, delta);
+  }
+
+  // Jaw bone speech modulation
+  if (bones.jaw) {
+    const extraJaw = Math.min(0.18, talkingVolume * 0.32);
+    bones.jaw.rotation.x = THREE.MathUtils.damp(bones.jaw.rotation.x, extraJaw, 15, delta);
+  }
+
+  // Procedural Arms/Body when no baked animation clip is actively playing (natural relaxed standing idle)
+  if (bones.poseArms) {
+    const beat = bones.poseArms(currentAction, t, delta, talkingVolume, reducedMotion);
+    const lean = currentAction === 'hug' || currentAction === 'kiss' ? .06 : 0;
+    const { spine, spineRest } = bones;
+    spine.rotation.z = THREE.MathUtils.damp(spine.rotation.z, spineRest.z + Math.sin(t * .56) * .018 + beat * .15, 6, delta);
+    spine.rotation.y = THREE.MathUtils.damp(spine.rotation.y, spineRest.y + .05 + Math.sin(t * .82) * .034 + beat * .16, 5, delta);
+    spine.rotation.x = THREE.MathUtils.damp(spine.rotation.x, spineRest.x + Math.sin(t * 2.15) * .013 + lean, 4, delta);
+  } else if (!isClipRunning && bones.leftArm && bones.rightArm) {
+    // Natural resting arm pose:
+    // Relax shoulders and keep a slight, asymmetric elbow bend.
+    // Rotating Y by +/-0.15 angles hands naturally toward hips.
+    // Note: Clavicles (LeftShoulder/RightShoulder) stay at natural bind orientation and are never zeroed.
+    const idleTwist = Math.sin(t * .68) * .018;
+    let targetLeftArmX = 1.39;
+    let targetRightArmX = 1.40;
+    let targetLeftArmY = 0.18 + idleTwist;
+    let targetRightArmY = -0.07 + idleTwist;
+    let targetLeftArmZ = -0.05;
+    let targetRightArmZ = 0.05;
+
+    let targetLeftForeArmX = 0.25;
+    let targetRightForeArmX = 0.22;
+
+    const idleArmSway = Math.sin(t * 1.2) * 0.015;
+    const breathe = Math.sin(t * 2.2) * 0.03;
+
+    targetLeftArmX += breathe * 0.12 + idleArmSway;
+    targetRightArmX += breathe * 0.12 - idleArmSway;
+
+    if (talkingVolume > 0.05 || currentAction === 'talking') {
+      // Conversational gesture: gentle right arm gesture, left arm resting beside hip
+      const speechBeat = Math.sin(t * 2.1 + 0.5 * Math.sin(t * 0.7));
+      targetRightArmX = 1.32 - Math.min(0.19, talkingVolume * 0.22) + speechBeat * 0.025;
+      targetRightArmY = -0.15;
+      targetRightArmZ = 0.05;
+      targetRightForeArmX = 0.30 + talkingVolume * 0.16 + speechBeat * 0.035;
+    } else if (currentAction === 'kiss') {
+      // Affectionate kiss: right hand gently rises towards chin/lips
+      targetRightArmX = 0.65;
+      targetRightArmY = -0.20;
+      targetRightArmZ = 0.15;
+      targetRightForeArmX = 1.10;
+    } else if (currentAction === 'hug' || currentAction === 'cuddle') {
+      // Warm embrace: both arms open and come forward gently
+      targetLeftArmX = 0.70;
+      targetRightArmX = 0.70;
+      targetLeftArmY = 0.30;
+      targetRightArmY = -0.30;
+      targetLeftArmZ = 0.10;
+      targetRightArmZ = -0.10;
+      targetLeftForeArmX = 0.55;
+      targetRightForeArmX = 0.55;
+    } else if (currentAction === 'blush' || currentAction === 'loveNote') {
+      // Shy romantic blush: right hand gently touches chest/heart
+      targetRightArmX = 0.85;
+      targetRightArmY = -0.15;
+      targetRightArmZ = 0.10;
+      targetRightForeArmX = 0.85;
+    } else if (currentAction === 'laugh') {
+      // Cheerful romantic laugh: gentle torso giggle, arms relaxed with tiny bounce
+      const giggle = Math.sin(t * 5) * 0.03;
+      targetLeftArmX = 1.28 + giggle;
+      targetRightArmX = 1.28 + giggle;
+      targetLeftForeArmX = 0.38;
+      targetRightForeArmX = 0.38;
+    } else if (currentAction === 'surprised') {
+      // Playful surprise: subtle forearm raise with open posture
+      targetLeftArmX = 1.10;
+      targetRightArmX = 1.10;
+      targetLeftForeArmX = 0.50;
+      targetRightForeArmX = 0.50;
+    } else if (currentAction === 'sleeping') {
+      // Relaxed resting arms beside torso
+      targetLeftArmX = 1.35;
+      targetRightArmX = 1.35;
+    } else if (currentAction === 'celebrating') {
+      // Both arms joyfully raised high
+      targetLeftArmX = 0.20;
+      targetRightArmX = 0.20;
+      targetLeftArmY = 0.40;
+      targetRightArmY = -0.40;
+      targetLeftForeArmX = 0.85;
+      targetRightForeArmX = 0.85;
+    } else if (currentAction === 'thinking') {
+      // Right hand to chin, left arm resting
+      targetRightArmX = 0.60;
+      targetRightArmY = -0.25;
+      targetRightArmZ = 0.20;
+      targetRightForeArmX = 1.25;
+    } else if (currentAction === 'sad') {
+      targetLeftArmX = 1.35;
+      targetRightArmX = 1.35;
+      targetLeftForeArmX = 0.20;
+      targetRightForeArmX = 0.20;
+    } else if (currentAction === 'listening') {
+      // Attentive lean, right hand raised slightly toward ear
+      targetRightArmX = 0.75;
+      targetRightArmY = -0.20;
+      targetRightForeArmX = 0.90;
+    } else if (currentAction === 'eating') {
+      // Right hand to mouth rhythm
+      const chew = Math.sin(t * 3) * 0.05;
+      targetRightArmX = 0.55 + chew;
+      targetRightForeArmX = 1.35;
+    } else if (currentAction === 'wave') {
+      // Wave right hand
+      const waveSway = Math.sin(t * 4) * 0.25;
+      targetRightArmX = 0.40;
+      targetRightArmY = -0.30;
+      targetRightArmZ = waveSway;
+      targetRightForeArmX = 1.10;
+    } else if (currentAction === 'hurt_comical') {
+      // Stagger back
+      targetLeftArmX = 0.80;
+      targetRightArmX = 0.80;
+      targetLeftForeArmX = 0.60;
+      targetRightForeArmX = 0.60;
+    }
+
+    bones.leftArm.rotation.x = THREE.MathUtils.damp(bones.leftArm.rotation.x, targetLeftArmX, 8, delta);
+    bones.leftArm.rotation.y = THREE.MathUtils.damp(bones.leftArm.rotation.y, targetLeftArmY, 8, delta);
+    bones.leftArm.rotation.z = THREE.MathUtils.damp(bones.leftArm.rotation.z, targetLeftArmZ, 8, delta);
+
+    bones.rightArm.rotation.x = THREE.MathUtils.damp(bones.rightArm.rotation.x, targetRightArmX, 8, delta);
+    bones.rightArm.rotation.y = THREE.MathUtils.damp(bones.rightArm.rotation.y, targetRightArmY, 8, delta);
+    bones.rightArm.rotation.z = THREE.MathUtils.damp(bones.rightArm.rotation.z, targetRightArmZ, 8, delta);
+
+    if (bones.leftForeArm) {
+      bones.leftForeArm.rotation.x = THREE.MathUtils.damp(bones.leftForeArm.rotation.x, targetLeftForeArmX, 8, delta);
+    }
+    if (bones.rightForeArm) {
+      bones.rightForeArm.rotation.x = THREE.MathUtils.damp(bones.rightForeArm.rotation.x, targetRightForeArmX, 8, delta);
+    }
+
+    if (bones.spine) {
+      bones.spine.rotation.z = THREE.MathUtils.damp(bones.spine.rotation.z, bones.spineRest.z + Math.sin(t * 0.54) * 0.018, 3, delta);
+      bones.spine.rotation.y = THREE.MathUtils.damp(bones.spine.rotation.y, bones.spineRest.y + 0.055 + Math.sin(t * 0.81 + 0.7) * 0.037, 3, delta);
+      bones.spine.rotation.x = THREE.MathUtils.damp(bones.spine.rotation.x, bones.spineRest.x + breathe * 0.5, 3, delta);
+    }
+  }
 }
 
 // Pre-load default path if available

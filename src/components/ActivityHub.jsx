@@ -11,70 +11,14 @@ import GuessTheSoundGame from './activities/GuessTheSoundGame';
 import QuickQuizGame from './activities/QuickQuizGame';
 
 const ACTIVITIES_LIST = [
-  {
-    id: 'tap_challenge',
-    title: 'Tap Challenge',
-    desc: 'Rapid tap popping targets before the clock runs out!',
-    icon: '🎯',
-    color: '#ff4081',
-
-  },
-  {
-    id: 'memory_match',
-    title: 'Memory Match',
-    desc: 'Match adorable pairs of cute companion emojis.',
-    icon: '🧠',
-    color: '#7c4dff',
-
-  },
-  {
-    id: 'reaction_test',
-    title: 'Reaction Speed',
-    desc: 'Test your lightning reflexes when Ayush signals green!',
-    icon: '⚡',
-    color: '#00e676',
-
-  },
-  {
-    id: 'dance_copy',
-    title: 'Dance Copy',
-    desc: 'Repeat Ayush’s groovy dance sequence in rhythm!',
-    icon: '🕺',
-    color: '#e040fb',
-
-  },
-  {
-    id: 'bubble_pop',
-    title: 'Bubble Pop',
-    desc: 'Pop floating rainbow bubbles drifting through the room.',
-    icon: '🫧',
-    color: '#00b0ff',
-
-  },
-  {
-    id: 'rps',
-    title: 'Rock Paper Scissors',
-    desc: 'Play the timeless duel of hands with Ayush!',
-    icon: '✌️',
-    color: '#ff9100',
-
-  },
-  {
-    id: 'guess_sound',
-    title: 'Guess the Sound',
-    desc: 'Listen closely and guess what sound Ayush just made!',
-    icon: '🎵',
-    color: '#ff007f',
-
-  },
-  {
-    id: 'quick_quiz',
-    title: 'Quick Quiz',
-    desc: 'Fun couple trivia and questions about your companion!',
-    icon: '❓',
-    color: '#26c6da',
-
-  }
+  { id: 'tap_challenge', title: 'Tap Challenge', art: 'target' },
+  { id: 'memory_match', title: 'Memory Match', art: 'cards' },
+  { id: 'reaction_test', title: 'Reaction Speed', art: 'bolt' },
+  { id: 'dance_copy', title: 'Dance Copy', art: 'shoes' },
+  { id: 'bubble_pop', title: 'Bubble Pop', art: 'bubbles' },
+  { id: 'rps', title: 'Rock Paper Scissors', art: 'scissors' },
+  { id: 'guess_sound', title: 'Guess the Sound', art: 'speaker' },
+  { id: 'quick_quiz', title: 'Quick Quiz', art: 'question' }
 ];
 
 export default function ActivityHub({
@@ -112,8 +56,7 @@ export default function ActivityHub({
 
             <div className="sheet-header">
               <div className="sheet-title-group">
-                <h2 className="sheet-title">Mini-Games & Fun 🎮</h2>
-                <p className="sheet-subtitle">Play with {ayushName}!</p>
+                <h2 className="sheet-title">Mini-games</h2>
               </div>
               <button 
                 type="button" 
@@ -127,24 +70,12 @@ export default function ActivityHub({
 
             <div className="activities-grid">
               {ACTIVITIES_LIST.map((act) => (
-                <div key={act.id} className="activity-card">
-                  <div className="activity-icon-wrap" style={{ backgroundColor: act.color + '22' }}>
-                    <span className="activity-emoji">{act.icon}</span>
-                  </div>
-                  <div className="activity-info">
-                    <h4 className="activity-name">{act.title}</h4>
-                    <p className="activity-desc">{act.desc}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="activity-play-btn"
-                    onClick={() => handleLaunchGame(act.id)}
-                    aria-label={`Play ${act.title}`}
-                  >
-                    <Play size={16} fill="currentColor" />
-                    <span>Play</span>
-                  </button>
-                </div>
+                <button type="button" key={act.id} className="activity-card"
+                  onClick={() => handleLaunchGame(act.id)} aria-label={`Play ${act.title}`}>
+                  <span className={`toy toy-${act.art}`} aria-hidden="true" />
+                  <span className="activity-name">{act.title}</span>
+                  <Play size={17} fill="currentColor" />
+                </button>
               ))}
             </div>
           </div>

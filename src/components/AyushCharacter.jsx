@@ -9,10 +9,11 @@ import { normalizeWardrobe, getWardrobeItemById } from '../utils/wardrobeData';
  */
 export default function AyushCharacter({ 
   currentAction = 'idle', 
-  onTapPart = () => {},
+  onTouchZone,
+  reducedMotion,
   isHovered = false,
   setIsHovered = () => {},
-  talkingVolume = 0,
+  volumeRef,
   equippedWardrobe = {}
 }) {
   const groupRef = useRef();
@@ -45,11 +46,6 @@ export default function AyushCharacter({
   // Reaction spring physics
   const reactionTimeRef = useRef(0);
   const bounceIntensityRef = useRef(0);
-  const tapPartRef = useRef('body');
-
-  // Long press timer tracking
-  const pointerDownTimerRef = useRef(null);
-  const isLongPressRef = useRef(false);
 
   useEffect(() => {
     if (currentAction !== 'idle') {
@@ -58,51 +54,15 @@ export default function AyushCharacter({
     }
   }, [currentAction]);
 
-  useEffect(() => {
-    return () => {
-      if (pointerDownTimerRef.current) {
-        clearTimeout(pointerDownTimerRef.current);
-      }
-    };
-  }, []);
-
-  // Pointer event handlers with long press detection
-  const handlePointerDown = (e, part) => {
+  function handlePointerDown(e, part) {
     e.stopPropagation();
-    isLongPressRef.current = false;
-    tapPartRef.current = part;
-
-    // Start 500ms long press timer for hug reaction
-    if (pointerDownTimerRef.current) clearTimeout(pointerDownTimerRef.current);
-    pointerDownTimerRef.current = setTimeout(() => {
-      isLongPressRef.current = true;
-      onTapPart('longpress');
-    }, 520);
-  };
-
-  const handlePointerUp = (e, part) => {
-    e.stopPropagation();
-    if (pointerDownTimerRef.current) {
-      clearTimeout(pointerDownTimerRef.current);
-      pointerDownTimerRef.current = null;
-    }
-    // If it was not a long press, trigger tap
-    if (!isLongPressRef.current) {
-      onTapPart(part);
-    }
-    isLongPressRef.current = false;
-  };
-
-  const handlePointerCancel = () => {
-    if (pointerDownTimerRef.current) {
-      clearTimeout(pointerDownTimerRef.current);
-      pointerDownTimerRef.current = null;
-    }
-    isLongPressRef.current = false;
-  };
+    onTouchZone(part);
+  }
 
   useFrame((state, delta) => {
-    const t = state.clock.getElapsedTime();
+    const talkingVolume = volumeRef?.current ?? 0;
+    delta = Math.min(delta, 0.05);
+    const t = reducedMotion ? 0 : state.clock.elapsedTime;
 
     // 1. Natural Blinking Cycle
     blinkTimerRef.current += delta;
@@ -528,8 +488,6 @@ export default function AyushCharacter({
           castShadow 
           receiveShadow
           onPointerDown={(e) => handlePointerDown(e, 'head')}
-          onPointerUp={(e) => handlePointerUp(e, 'head')}
-          onPointerCancel={handlePointerCancel}
         >
           <sphereGeometry args={[0.54, 32, 32]} />
           <meshStandardMaterial color={skinColor} roughness={0.65} />
@@ -628,8 +586,6 @@ export default function AyushCharacter({
           ref={noseRef} 
           position={[0, -0.03, 0.53]}
           onPointerDown={(e) => handlePointerDown(e, 'nose')}
-          onPointerUp={(e) => handlePointerUp(e, 'nose')}
-          onPointerCancel={handlePointerCancel}
         >
           <sphereGeometry args={[0.048, 16, 16]} />
           <meshStandardMaterial color="#f0bda2" roughness={0.5} />
@@ -641,8 +597,6 @@ export default function AyushCharacter({
           position={[-0.32, -0.06, 0.42]} 
           rotation={[0, -0.4, 0]}
           onPointerDown={(e) => handlePointerDown(e, 'cheek')}
-          onPointerUp={(e) => handlePointerUp(e, 'cheek')}
-          onPointerCancel={handlePointerCancel}
         >
           <circleGeometry args={[0.08, 16]} />
           <meshBasicMaterial color={blushColor} transparent opacity={0.65} />
@@ -654,8 +608,6 @@ export default function AyushCharacter({
           position={[0.32, -0.06, 0.42]} 
           rotation={[0, 0.4, 0]}
           onPointerDown={(e) => handlePointerDown(e, 'cheek')}
-          onPointerUp={(e) => handlePointerUp(e, 'cheek')}
-          onPointerCancel={handlePointerCancel}
         >
           <circleGeometry args={[0.08, 16]} />
           <meshBasicMaterial color={blushColor} transparent opacity={0.65} />
@@ -685,8 +637,6 @@ export default function AyushCharacter({
         ref={bodyRef} 
         position={[0, 0.95, 0]}
         onPointerDown={(e) => handlePointerDown(e, 'body')}
-        onPointerUp={(e) => handlePointerUp(e, 'body')}
-        onPointerCancel={handlePointerCancel}
       >
         {/* Main Torso */}
         <mesh castShadow receiveShadow position={[0, 0.18, 0]}>
@@ -704,8 +654,6 @@ export default function AyushCharacter({
         <mesh 
           position={[0, 0.02, 0.38]}
           onPointerDown={(e) => handlePointerDown(e, 'belly')}
-          onPointerUp={(e) => handlePointerUp(e, 'belly')}
-          onPointerCancel={handlePointerCancel}
         >
           <boxGeometry args={[0.38, 0.22, 0.08]} />
           <meshStandardMaterial color={hoodiePocketColor} roughness={0.75} />
@@ -737,8 +685,6 @@ export default function AyushCharacter({
             castShadow 
             position={[-0.05, -0.56, 0.02]}
             onPointerDown={(e) => handlePointerDown(e, 'hand')}
-            onPointerUp={(e) => handlePointerUp(e, 'hand')}
-            onPointerCancel={handlePointerCancel}
           >
             <sphereGeometry args={[0.09, 16, 16]} />
             <meshStandardMaterial color={skinColor} roughness={0.65} />
@@ -755,8 +701,6 @@ export default function AyushCharacter({
             castShadow 
             position={[0.05, -0.56, 0.02]}
             onPointerDown={(e) => handlePointerDown(e, 'hand')}
-            onPointerUp={(e) => handlePointerUp(e, 'hand')}
-            onPointerCancel={handlePointerCancel}
           >
             <sphereGeometry args={[0.09, 16, 16]} />
             <meshStandardMaterial color={skinColor} roughness={0.65} />
@@ -773,8 +717,6 @@ export default function AyushCharacter({
         <group 
           position={[-0.2, 0.12, 0.06]}
           onPointerDown={(e) => handlePointerDown(e, 'feet')}
-          onPointerUp={(e) => handlePointerUp(e, 'feet')}
-          onPointerCancel={handlePointerCancel}
         >
           <mesh castShadow>
             <boxGeometry args={[0.22, 0.16, 0.38]} />
@@ -797,8 +739,6 @@ export default function AyushCharacter({
         <group 
           position={[0.2, 0.12, 0.06]}
           onPointerDown={(e) => handlePointerDown(e, 'feet')}
-          onPointerUp={(e) => handlePointerUp(e, 'feet')}
-          onPointerCancel={handlePointerCancel}
         >
           <mesh castShadow>
             <boxGeometry args={[0.22, 0.16, 0.38]} />

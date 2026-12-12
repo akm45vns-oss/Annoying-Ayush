@@ -1,246 +1,119 @@
-import React, { useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls, ContactShadows } from '@react-three/drei';
-import * as THREE from 'three';
+import React, { memo, useEffect, useRef, useState } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { ACESFilmicToneMapping } from 'three';
 import AyushModelManager from './AyushModelManager';
 import FloatingHearts from './FloatingHearts';
-import RoomEnvironment from './RoomEnvironment';
-import { LIGHTING_PRESETS } from '../utils/roomSettings';
 
-// Deterministic particle positions generated once
-const PARTICLE_COUNT = 20;
-const PARTICLE_POSITIONS = new Float32Array(PARTICLE_COUNT * 3);
-for (let i = 0; i < PARTICLE_COUNT; i++) {
-  const angle = (i / PARTICLE_COUNT) * Math.PI * 2;
-  const radius = 1.1 + ((i * 7) % 9) * 0.12;
-  PARTICLE_POSITIONS[i * 3] = Math.cos(angle) * radius;
-  PARTICLE_POSITIONS[i * 3 + 1] = ((i * 13) % 20) * 0.12 - 0.2;
-  PARTICLE_POSITIONS[i * 3 + 2] = Math.sin(angle) * radius;
-}
+const CAMERA = { position: [0, 0.21, 3.24], rotation: [0, 0, 0], fov: 40.5, near: 0.1, far: 15 };
+const RENDERER = {
+  antialias: true, alpha: true, powerPreference: 'high-performance',
+  toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.1
+};
+const QUALITY = { low: 1, balanced: [1, 1.5], high: [1, 2] };
+const LIGHTS = {
+  day: { sky: '#fff8f0', key: '#fff4e3', fill: '#e0eaff', rim: '#ffe9cd', intensity: 2.1 },
+  sunset: { sky: '#ffe3df', key: '#ffd1a6', fill: '#efdcff', rim: '#ffb365', intensity: 2.0 },
+  night: { sky: '#d3daff', key: '#fbe1ee', fill: '#b5b9ff', rim: '#9eb7ff', intensity: 1.2 }
+};
 
-/**
- * Ambient floating pastel particles in the studio room
- */
-function FloatingParticles() {
-  const pointsRef = useRef();
-
-  useFrame((state) => {
-    if (pointsRef.current) {
-      pointsRef.current.rotation.y = state.clock.getElapsedTime() * 0.04;
-      pointsRef.current.position.y = Math.sin(state.clock.getElapsedTime() * 0.35) * 0.08;
-    }
-  });
-
-  return (
-    <points ref={pointsRef}>
-      <bufferGeometry>
-        <bufferAttribute
-          attach="attributes-position"
-          args={[PARTICLE_POSITIONS, 3]}
-        />
-      </bufferGeometry>
-      <pointsMaterial
-        size={0.065}
-        color="#ffccd5"
-        transparent
-        opacity={0.5}
-        sizeAttenuation
-      />
-    </points>
-  );
-}
-
-/**
- * Compact, Tasteful Cozy Studio Podium Mat
- * Proportionate to Ayush, resting cleanly directly under his sneakers.
- */
-function StudioStage({ shadows }) {
-  return (
-    <group position={[0, -0.88, 0]}>
-      {/* Soft circular pastel mat */}
-      <mesh receiveShadow position={[0, -0.015, 0]}>
-        <cylinderGeometry args={[1.25, 1.3, 0.03, 48]} />
-        <meshStandardMaterial color="#fff0f5" roughness={0.9} />
-      </mesh>
-      {/* Gentle blush ring accent lying flat on mat */}
-      <mesh receiveShadow position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[1.1, 1.2, 48]} />
-        <meshStandardMaterial color="#ffccd5" roughness={0.8} />
-      </mesh>
-
-      {/* Realistic soft ground shadow anchoring Ayush's soles */}
-      {shadows && <ContactShadows 
-        position={[0, 0.005, 0]} 
-        resolution={128}
-        opacity={0.65} 
-        scale={2.6} 
-        blur={1.5} 
-        far={1.6} 
-        color="#70485c" 
-      />}
-    </group>
-  );
-}
-
-/**
- * Dynamic Face-Focused Camera Controller
- * 
- * Coordinates smooth zoom transition:
- * - At wide zoom (distance >= 3.24): Target rests at y = 0.38 for full-body framing (shoes at -0.88, head at +1.30).
- * - When zooming in (distance down to 1.5): Target glides up to y = 0.98 (face center: eyes/nose/mouth).
- * - Adjusts camera.position.y alongside target.y by the exact same delta, ensuring spherical angles
- *   and distance remain invariant with OrbitControls (zero fighting, zero drift, zero jerking).
- */
-function FaceFocusedCameraController({ controlsRef }) {
-  useFrame((state) => {
-    const controls = controlsRef.current;
-    if (!controls) return;
-
-    const cam = state.camera;
-    const distance = cam.position.distanceTo(controls.target);
-
-    // Zoom interpolation: 0 at wide framing (3.24), 1 at close-up (1.5)
-    const zoomProgress = THREE.MathUtils.clamp((3.24 - distance) / (3.24 - 1.5), 0, 1);
-    const desiredTargetY = THREE.MathUtils.lerp(0.38, 0.98, zoomProgress);
-
-    const diff = desiredTargetY - controls.target.y;
-    if (Math.abs(diff) > 0.0005) {
-      controls.target.y = desiredTargetY;
-      cam.position.y += diff;
-      controls.update();
-    }
-  });
-
-  return null;
-}
-
-export default function AyushScene({
-  customModelUrl,
-  currentAction,
-  onTapPart,
-  isHovered,
-  setIsHovered,
-  heartBurst = 0,
-  talkingVolume = 0,
-  floatingEffectsEnabled = true,
-  graphicsQuality = 'high',
-  roomTheme = 'studio',
-  lightingMode = 'day',
-  equippedWardrobe = {},
-  onSwipe = () => {},
-  onDoubleTap = () => {}
+export default memo(function AyushScene({
+  customModelUrl, currentAction, onTapPart, isHovered, setIsHovered, heartBurst, volumeRef,
+  floatingEffectsEnabled, graphicsQuality, lightingMode, equippedWardrobe, onSwipe, onDoubleTap,
+  paused, reducedMotion
 }) {
-  const controlsRef = useRef();
-  const touchStartRef = useRef({ x: 0, y: 0, time: 0 });
-  const lastTapTimeRef = useRef(0);
+  const [inView, setInView] = useState(true);
+  const surface = useRef(null);
+  useEffect(() => {
+    if (!window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    observer.observe(surface.current);
+    return () => observer.disconnect();
+  }, []);
+  const gesture = useRef(null);
+  const lastTap = useRef(null);
+  const light = LIGHTS[lightingMode] || LIGHTS.day;
 
-  const handlePointerDown = (e) => {
-    touchStartRef.current = { x: e.clientX, y: e.clientY, time: Date.now() };
+  function cancelGesture() {
+    clearTimeout(gesture.current?.timer);
+    gesture.current = null;
+  }
 
-    // Check for double tap
-    const now = Date.now();
-    if (now - lastTapTimeRef.current < 320) {
-      onDoubleTap();
-      lastTapTimeRef.current = 0;
-    } else {
-      lastTapTimeRef.current = now;
+  useEffect(() => {
+    window.addEventListener('blur', cancelGesture);
+    return () => {
+      cancelGesture();
+      window.removeEventListener('blur', cancelGesture);
+    };
+  }, [paused]);
+
+  function begin(e) {
+    cancelGesture();
+    if (!e.isPrimary || e.button !== 0) return;
+    e.target.setPointerCapture(e.pointerId);
+    gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp };
+  }
+
+  // Use simple touch zones for the initial hit. The DOM keeps tracking
+  // the same finger even if it leaves the character or the canvas.
+  function touchZone(part) {
+    const press = gesture.current;
+    if (!press) return;
+    press.part = part;
+    press.timer = setTimeout(() => {
+      if (gesture.current === press) {
+        cancelGesture();
+        lastTap.current = null;
+        onTapPart('longpress');
+      }
+    }, 520);
+  }
+
+  function move(e) {
+    const press = gesture.current;
+    if (press?.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 14) {
+      clearTimeout(press.timer);
+      press.moved = true;
     }
-  };
+  }
 
-  const handlePointerUp = (e) => {
-    const deltaX = e.clientX - touchStartRef.current.x;
-    const deltaY = e.clientY - touchStartRef.current.y;
-    const duration = Date.now() - touchStartRef.current.time;
-
-    // Detect horizontal swipe (at least 60px distance within 450ms)
-    if (Math.abs(deltaX) > 60 && Math.abs(deltaY) < 50 && duration < 450) {
-      if (deltaX > 0) {
-        onSwipe('right');
+  function finish(e) {
+    const press = gesture.current;
+    if (press?.id !== e.pointerId) return;
+    cancelGesture();
+    const dx = e.clientX - press.x;
+    const dy = e.clientY - press.y;
+    const previous = lastTap.current;
+    lastTap.current = null;
+    if (Math.abs(dx) > 54 && Math.abs(dy) < 50 && e.timeStamp - press.time < 480) {
+      onSwipe(dx > 0 ? 'right' : 'left');
+    } else if (!press.moved && Math.hypot(dx, dy) < 15) {
+      if (previous && press.time - previous.time < 330 &&
+          Math.hypot(press.x - previous.x, press.y - previous.y) < 40) {
+        onDoubleTap();
       } else {
-        onSwipe('left');
+        lastTap.current = press;
+        if (press.part) onTapPart(press.part);
       }
     }
-  };
-
-  const preset = LIGHTING_PRESETS[lightingMode] || LIGHTING_PRESETS.day;
+  }
 
   return (
-    <div 
-      className={`scene-container ${isHovered ? 'cursor-grab' : ''}`}
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
-    >
-      <Canvas
-        shadows={graphicsQuality !== 'low'}
-        dpr={graphicsQuality === 'low' ? 1 : [1, graphicsQuality === 'balanced' ? 1.5 : 2]}
-        // Camera positioned for prominent full-body framing (83% viewport height) with headroom above hair
-        camera={{ position: [0, 0.38, 3.24], fov: 44 }}
-        gl={{ 
-          antialias: true, 
-          alpha: true,
-          powerPreference: 'high-performance',
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.05
-        }}
-      >
-        <FaceFocusedCameraController controlsRef={controlsRef} />
-
-        {/* Dynamic Atmosphere & Lighting Preset */}
-        <ambientLight intensity={preset.ambientIntensity} color={preset.ambientColor} />
-        
-        <directionalLight
-          position={preset.sunPosition}
-          intensity={preset.sunIntensity}
-          castShadow
-          shadow-mapSize-width={graphicsQuality === 'high' ? 2048 : 1024}
-          shadow-mapSize-height={graphicsQuality === 'high' ? 2048 : 1024}
-          shadow-bias={-0.0001}
-          color={preset.sunColor}
-        />
-
-        {/* Soft Portrait Face Key Light for vibrant, high-definition character rendering */}
-        <directionalLight
-          position={[0, 1.4, 2.2]}
-          intensity={0.8}
-          color="#fff8f2"
-        />
-
-        <directionalLight position={[-2, 1, 2]} intensity={0.3} color="#e3efff" />
-
-        {/* Soft Rim / Fill Light */}
-        <pointLight position={[-2.5, 2, -1.8]} intensity={preset.rimIntensity} color={preset.rimColor} />
-
-        {/* Warm Bottom Bounce Light */}
-        <pointLight position={[0, -0.8, 1.8]} intensity={0.35} color={preset.bounceColor} />
-
-        {/* Room Environment & Background */}
-        <RoomEnvironment themeId={roomTheme} lightingMode={lightingMode} />
-
-        {/* 3D Studio Stage & Atmosphere */}
-        <StudioStage shadows={graphicsQuality !== 'low'} />
-        {floatingEffectsEnabled && <FloatingParticles />}
+    <div ref={surface} className={`scene-container ${isHovered ? 'cursor-grab' : ''}`}
+      onPointerDownCapture={begin} onPointerMove={move} onPointerUp={finish}
+      onPointerCancel={cancelGesture} onContextMenu={e => e.preventDefault()}>
+      {floatingEffectsEnabled && <div className="scene-glints" aria-hidden="true"><i /><i /><i /></div>}
+      <Canvas frameloop={paused || !inView ? 'never' : 'always'} dpr={QUALITY[graphicsQuality] || QUALITY.balanced}
+        camera={CAMERA} gl={RENDERER}>
+        <hemisphereLight args={[light.sky, '#ffdbd7', 1.45]} />
+        <directionalLight position={[-3, 4, 4]} intensity={light.intensity} color={light.key} />
+        <directionalLight position={[4, 1, 3]} intensity={0.85} color={light.fill} />
+        <directionalLight position={[-2, 3, -3]} intensity={2.6} color={light.rim} />
         {floatingEffectsEnabled && <FloatingHearts burstTrigger={heartBurst} />}
-
-        {/* Central Character (Custom Rigged GLB or Fallback Procedural Chibi) */}
-        <AyushModelManager
-          customModelUrl={customModelUrl}
-          currentAction={currentAction}
-          onTapPart={onTapPart}
-          isHovered={isHovered}
-          setIsHovered={setIsHovered}
-          talkingVolume={talkingVolume}
-          equippedWardrobe={equippedWardrobe}
-        />
-
-        {/* Fixed Front-Facing Talking Tom Stage Camera — Room Rotation Locked */}
-        <OrbitControls
-          ref={controlsRef}
-          target={[0, 0.38, 0]}
-          enableRotate={false}
-          enablePan={false}
-          enableZoom={false}
-        />
+        <AyushModelManager customModelUrl={customModelUrl} currentAction={currentAction}
+          onTouchZone={touchZone} isHovered={isHovered} setIsHovered={setIsHovered}
+          volumeRef={volumeRef} equippedWardrobe={equippedWardrobe} reducedMotion={reducedMotion} />
       </Canvas>
     </div>
   );
-}
+});

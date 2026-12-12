@@ -71,11 +71,12 @@ class ModelErrorBoundary extends Component {
  */
 export default function AyushModelManager({
   customModelUrl,
+  reducedMotion,
+  onTouchZone,
   currentAction = 'idle',
-  onTapPart = () => {},
   isHovered = false,
   setIsHovered = () => {},
-  talkingVolume = 0,
+  volumeRef,
   equippedWardrobe = {}
 }) {
   const activeUrl = customModelUrl || '/models/ayush.glb';
@@ -83,10 +84,11 @@ export default function AyushModelManager({
   const proceduralFallback = (
     <AyushCharacter
       currentAction={currentAction}
-      onTapPart={onTapPart}
+      onTouchZone={onTouchZone}
+      reducedMotion={reducedMotion}
       isHovered={isHovered}
       setIsHovered={setIsHovered}
-      talkingVolume={talkingVolume}
+      volumeRef={volumeRef}
       equippedWardrobe={equippedWardrobe}
     />
   );
@@ -101,9 +103,10 @@ export default function AyushModelManager({
         <CustomAyushModel
             modelUrl={activeUrl}
             currentAction={currentAction}
-            onTapPart={onTapPart}
+            onTouchZone={onTouchZone}
+            reducedMotion={reducedMotion}
             setIsHovered={setIsHovered}
-            talkingVolume={talkingVolume}
+            volumeRef={volumeRef}
             equippedWardrobe={equippedWardrobe}
         />
       </Suspense>

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
-import { Mic, Pause, Play, Square } from 'lucide-react';
+import { Pause, Play, Square, X } from 'lucide-react';
+import RoomEnvironment from './components/RoomEnvironment';
 import Header from './components/Header';
 import AyushScene from './components/AyushScene';
 import SpeechBubble from './components/SpeechBubble';
@@ -43,11 +44,12 @@ import { clearChatHistory } from './utils/chatStorage';
 
 export default function App() {
   // Settings & Unlocks (100% local persistence)
-  const [settings, setSettings] = useState(() => loadRomanticSettings());
+  const [initialSettings] = useState(loadRomanticSettings);
+  const [settings, setSettings] = useState(() => ({ ...initialSettings, tutorialCompleted: true }));
   const [unlocks, setUnlocks] = useState(() => loadUnlocks());
   const [progression, setProgression] = useState(() => loadProgression());
   const [activeNav, setActiveNav] = useState('home'); // 'home' | 'wardrobe' | 'activities' | 'room' | 'profile'
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(() => !settings.tutorialCompleted);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSecretLetterOpen, setIsSecretLetterOpen] = useState(false);
@@ -57,18 +59,17 @@ export default function App() {
   const [currentAction, setCurrentAction] = useState('idle');
   const [speechText, setSpeechText] = useState(() => (
     settings.romanticMessagesEnabled 
-      ? getTimeAwareGreeting(settings.gfName, settings.ayushName)
+      ? (initialSettings.tutorialCompleted ? getTimeAwareGreeting(settings.gfName, settings.ayushName) : `Hi ${settings.gfName}! Tap me or hold for a hug.`)
       : ''
   ));
   const isMuted = !settings.soundEnabled;
   const [isHovered, setIsHovered] = useState(false);
   const [heartBurst, setHeartBurst] = useState(0);
-  const [annoyanceCount, setAnnoyanceCount] = useState(0);
 
-  // Milestone 3 & 4: Voice repeat state (authoritative Talking Tom lifecycle)
-  const [activeTab, setActiveTab] = useState('play'); // 'play' | 'chat'
-  const repeatBlocked = activeTab === 'chat' || activeNav !== 'home' || isSettingsOpen || isOnboardingOpen || isInstallModalOpen || isSecretLetterOpen;
-  const [talkingVolume, setTalkingVolume] = useState(0);
+  // Voice repeat pauses when a menu takes over the stage.
+  const [activeTab, setActiveTab] = useState('play'); // 'play' | 'romance' | 'chat'
+  const repeatBlocked = activeTab !== 'play' || activeNav !== 'home' || isSettingsOpen || isOnboardingOpen || isInstallModalOpen || isSecretLetterOpen;
+  const volumeRef = useRef(0);
   const [listeningState, setListeningState] = useState(() => talkingTomController.state);
   const [micErrorMessage, setMicErrorMessage] = useState('');
   const [captionText, setCaptionText] = useState('');
@@ -111,9 +112,9 @@ export default function App() {
 
   const isPaused = listeningState === LISTENING_STATES.PAUSED;
   const isVoiceActive = isListening || isPaused;
-  const [audioLevel, setAudioLevel] = useState(0);
+  const meterRef = useRef(null);
 
-  // Sync listeningState and audioLevel with talkingTomController state events
+  // The live meter can update without reconciling the entire 3D scene.
   useEffect(() => {
     const handleState = (state, detail = {}) => {
       setListeningState(state);
@@ -130,7 +131,7 @@ export default function App() {
     talkingTomController.addStateListener(handleState);
 
     talkingTomController.onAudioLevel = (_rms, normalized) => {
-      setAudioLevel(normalized);
+      meterRef.current?.style.setProperty('--level', String(normalized));
     };
 
     return () => {
@@ -178,11 +179,16 @@ export default function App() {
     soundManager.setSfxVolume(settings.sfxVolume ?? 1.0);
   }, [settings.soundEnabled, settings.masterVolume, settings.sfxVolume]);
 
-  // Auto-dismiss initial greeting after 4.2 seconds
+  useEffect(() => {
+    if (!initialSettings.tutorialCompleted) saveRomanticSettings({ ...initialSettings, tutorialCompleted: true });
+  }, [initialSettings]);
+
+  // Auto-dismiss the first greeting
   useEffect(() => {
     speechTimeoutRef.current = setTimeout(() => {
       setSpeechText('');
     }, 4200);
+    return () => clearTimeout(speechTimeoutRef.current);
   }, []);
 
   // Helper to get non-repetitive dialogue formatted with names
@@ -248,12 +254,12 @@ export default function App() {
 
   const handlePlaybackEnd = useCallback(() => {
     setCurrentAction('idle');
-    setTalkingVolume(0);
+    volumeRef.current = 0;
     setCaptionText('');
   }, []);
 
   const handleAmplitude = useCallback((vol) => {
-    setTalkingVolume(vol);
+    volumeRef.current = vol;
   }, []);
 
   // Stop ALL active voice playback (both pipelines) if interrupting with another tap or action
@@ -281,7 +287,7 @@ export default function App() {
       talkingTomController.setSpeaking(true);
       talkingTomController.setSpeaking(false, 850);
     }
-    if (didStop) setTalkingVolume(0);
+    if (didStop) volumeRef.current = 0;
   }, []);
 
   // Older recognition-only browsers use text. Modern phones replay captured audio.
@@ -369,38 +375,6 @@ export default function App() {
   const handlePauseListening = useCallback(() => talkingTomController.pauseListening(), []);
   const handleResumeListening = useCallback(() => talkingTomController.resumeListening(), []);
   const handleStopListening = useCallback(() => talkingTomController.stopListening(), []);
-  const handleToggleListening = () => {
-    if (repeatBlocked) return;
-    if (isPaused) handleResumeListening();
-    else if (isListening) handlePauseListening();
-    else handleStartListening();
-  };
-
-  // Reset character and state cleanly
-  const resetToIdle = useCallback(() => {
-    if (actionTimeoutRef.current) clearTimeout(actionTimeoutRef.current);
-    if (speechTimeoutRef.current) clearTimeout(speechTimeoutRef.current);
-    if (tapResetTimerRef.current) clearTimeout(tapResetTimerRef.current);
-
-    talkingTomController.stopListening();
-    voiceEngine.cleanup();
-    clonedVoiceEngine.cleanup();
-    ayushVoicePack.stopPlayback();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try { window.speechSynthesis.cancel(); } catch {}
-    }
-    setTalkingVolume(0);
-    tapCounterRef.current = 0;
-    setAnnoyanceCount(0);
-    comboBufferRef.current = [];
-    setCurrentAction('idle');
-    setHeartBurst(0);
-    showSpeech(
-      formatDialogue("All reset! What should we do now, {gfName}? 😊", settings.gfName, settings.ayushName),
-      2600
-    );
-  }, [settings.gfName, settings.ayushName, showSpeech]);
-
   // Track rapid taps for mock-annoyed escalation & stopping reaction
   const handleAnnoyanceTap = useCallback(() => {
     if (tapResetTimerRef.current) clearTimeout(tapResetTimerRef.current);
@@ -414,17 +388,14 @@ export default function App() {
         );
       }
       tapCounterRef.current = 0;
-      setAnnoyanceCount(0);
     }, 2400);
 
     tapCounterRef.current += 1;
     const currentTaps = tapCounterRef.current;
-    setAnnoyanceCount(currentTaps);
 
     if (currentTaps >= 5) {
       // Trigger Annoyed reaction
       tapCounterRef.current = 0;
-      setAnnoyanceCount(0);
       interruptVoiceIfPlaying();
       soundManager.playAnnoyedPout();
       setCurrentAction('annoyed');
@@ -445,7 +416,7 @@ export default function App() {
       onAmplitude: handleAmplitude,
       onEnded: () => {
         if (request !== actionVoiceId.current) return;
-        setTalkingVolume(0);
+        volumeRef.current = 0;
         talkingTomController.setSpeaking(false, 850);
       }
     }).then(played => {
@@ -485,7 +456,7 @@ export default function App() {
       showSpeech(quote, 3200);
       scheduleReturnToIdle(3200);
 
-      playActionVoice('blush', () => soundManager.playBlush());
+      playActionVoice('blush', () => soundManager.playShyChime());
     } else if (actionId === 'cuddle') {
       if (settings.floatingEffectsEnabled) {
         setHeartBurst((b) => b + 1);
@@ -494,7 +465,7 @@ export default function App() {
       showSpeech(quote, 3600);
       scheduleReturnToIdle(3600);
 
-      playActionVoice('cuddle', () => soundManager.playPurr());
+      playActionVoice('cuddle', () => soundManager.playCuddleHum());
     } else if (actionId === 'laugh') {
       handleAnnoyanceTap();
       const quote = getNextDialogue('teasing');
@@ -510,7 +481,7 @@ export default function App() {
       showSpeech(quote, 4000);
       scheduleReturnToIdle(3600);
 
-      playActionVoice('loveNote', () => soundManager.playSparkle());
+      playActionVoice('loveNote', () => soundManager.playChime());
     } else if (actionId === 'boop') {
       showSpeech(getNextDialogue('teasing'), 2800);
       scheduleReturnToIdle(2600);
@@ -529,7 +500,6 @@ export default function App() {
     recordComboAction,
     scheduleReturnToIdle,
     settings.floatingEffectsEnabled,
-    settings.soundEnabled,
     settings.gfName,
     settings.ayushName,
     showSpeech
@@ -649,11 +619,16 @@ export default function App() {
 
   // Trigger emote directly from profile panel
   const handleTriggerEmote = useCallback((emoteId) => {
+    setActiveNav('home');
+    if (['kiss', 'hug', 'cuddle', 'blush', 'laugh', 'loveNote', 'dance'].includes(emoteId)) {
+      triggerAction(emoteId);
+      return;
+    }
     interruptVoiceIfPlaying();
     soundManager.playPop();
     setCurrentAction(emoteId);
     scheduleReturnToIdle(3200);
-  }, [interruptVoiceIfPlaying, scheduleReturnToIdle]);
+  }, [interruptVoiceIfPlaying, scheduleReturnToIdle, triggerAction]);
 
   // Bubble click cycles to next line without spamming
   const handleBubbleClick = useCallback(() => {
@@ -740,6 +715,7 @@ export default function App() {
   const daysTogether = calculateDaysTogether(settings.anniversaryDate);
 
   const handleSelectNav = useCallback((navId) => {
+    setActiveTab('play');
     setActiveNav(navId);
   }, []);
 
@@ -751,7 +727,7 @@ export default function App() {
   const handleInstallApp = useCallback(() => {
     setIsSettingsOpen(false);
     if (deferredPrompt) {
-      soundManager.playSparkle();
+      soundManager.playChime();
       deferredPrompt.prompt();
       deferredPrompt.userChoice.then((choice) => {
         if (choice && choice.outcome === 'accepted') {
@@ -769,25 +745,39 @@ export default function App() {
     }
   }, [deferredPrompt, settings.gfName, settings.ayushName, showSpeech]);
 
+  const editing = activeNav === 'wardrobe' || activeNav === 'room';
+  const chatting = activeTab === 'chat';
+  const modalOpen = isSettingsOpen || isInstallModalOpen || isOnboardingOpen ||
+    isSecretLetterOpen || activeNav === 'activities' || activeNav === 'profile';
+  const room = progression.room;
+
+  useEffect(() => {
+    if (modalOpen) return;
+    function closePanel(event) {
+      if (event.key === 'Escape') handleSelectNav('home');
+    }
+    window.addEventListener('keydown', closePanel);
+    return () => window.removeEventListener('keydown', closePanel);
+  }, [modalOpen, handleSelectNav]);
+
   return (
-    <div className="game-app-wrapper">
-      <main className={`game-container ${activeNav === 'wardrobe' ? 'wardrobe-open' : ''}`}>
-        <Header 
-          onOpenSettings={() => setIsSettingsOpen(true)}
-          onOpenChat={() => setActiveTab('chat')}
-          onUnlockSecretHeart={handleUnlockSecretHeart}
-          daysTogether={daysTogether}
-          gfName={settings.gfName}
-          ayushName={settings.ayushName}
-          isListening={isListening}
-          onToggleListening={handleToggleListening}
-          onOpenInstall={handleInstallApp}
-        />
+    <div className={`game-app-wrapper ${settings.reducedMotion ? 'reduced-motion' : ''}`}>
+      <main className={`game-container ${editing ? 'editing' : ''} ${chatting ? 'chatting' : ''} ${activeTab === 'romance' ? 'romancing' : ''}`} inert={modalOpen}>
+        <RoomEnvironment themeId={room.currentTheme} lightingMode={room.currentLighting} />
+        {!editing && !chatting && (
+          <Header
+            onOpenSettings={() => setIsSettingsOpen(true)}
+            onUnlockSecretHeart={handleUnlockSecretHeart}
+            daysTogether={daysTogether}
+            isMuted={isMuted}
+            onToggleMute={handleToggleMute}
+          />
+        )}
 
         <div className="game-play-area">
           {/* Compact, unobtrusive, touch-transparent speech bubble */}
           <SpeechBubble 
-            text={captionText ? null : speechText} 
+            text={captionText || editing || chatting || micErrorMessage ? null : speechText}
             onDismiss={dismissSpeech}
             onClickBubble={handleBubbleClick} 
           />
@@ -807,146 +797,66 @@ export default function App() {
             isHovered={isHovered}
             setIsHovered={setIsHovered}
             heartBurst={heartBurst}
-            talkingVolume={talkingVolume}
+            volumeRef={volumeRef}
             graphicsQuality={settings.graphicsQuality}
             floatingEffectsEnabled={settings.floatingEffectsEnabled && !settings.reducedMotion}
-            roomTheme={progression.room?.currentTheme || 'studio'}
+            paused={modalOpen}
+            reducedMotion={settings.reducedMotion}
             lightingMode={progression.room?.currentLighting || 'day'}
             equippedWardrobe={progression.wardrobe?.equipped || {}}
             onSwipe={handleSwipe}
             onDoubleTap={handleDoubleTap}
           />
 
-          {/* Hands-free listening status & toggle */}
-          {activeTab !== 'chat' && activeNav !== 'wardrobe' && (
-            <div className="tom-start-prompt-wrap">
-              {!isVoiceActive && !micErrorMessage ? (
-                <button
-                  type="button"
-                  className="tom-start-prompt-btn"
-                  onClick={handleStartListening}
-                  aria-label="Tap to talk to Ayush"
-                >
-                  <Mic size={16} className="prompt-mic-icon" />
-                  <span>Tap to Talk to Ayush 🎙️</span>
-                </button>
-              ) : isVoiceActive ? (
-                <div className={`tom-voice-status-pill ${listeningState}`}>
-                  {/* Left: Indicator / Audio meter */}
-                  {listeningState === LISTENING_STATES.CAPTURING ? (
-                    <div className="status-indicator-group">
-                      <span className="listening-pulse-dot capturing" />
-                      <span className="status-label">Hearing you... 🎙️</span>
-                    </div>
-                  ) : (listeningState === LISTENING_STATES.TRANSCRIBING || listeningState === LISTENING_STATES.PROCESSING) ? (
-                    <div className="status-indicator-group">
-                      <span className="status-thinking-shimmer" />
-                      <span className="status-label">Getting ready… ✨</span>
-                    </div>
-                  ) : listeningState === LISTENING_STATES.SPEAKING ? (
-                    <div className="status-indicator-group">
-                      <span className="listening-pulse-dot speaking" />
-                      <span className="status-label">Ayush is speaking...</span>
-                    </div>
-                  ) : isPaused ? (
-                    <div className="status-indicator-group">
-                      <span className="status-paused-dot" />
-                      <span className="status-label">Mic Paused</span>
-                    </div>
-                  ) : listeningState === LISTENING_STATES.STARTING || listeningState === LISTENING_STATES.CALIBRATING ? (
-                    <span className="status-label">Opening microphone…</span>
-                  ) : (
-                    <div className="status-indicator-group">
-                      <span className="listening-pulse-dot" />
-                      <span className="status-label">Listening...</span>
-                      {/* Subtle audio level meter */}
-                      <div className="audio-level-meter" aria-hidden="true">
-                        <span className="meter-bar" style={{ transform: `scaleY(${Math.max(0.2, audioLevel * 1.0)})` }} />
-                        <span className="meter-bar" style={{ transform: `scaleY(${Math.max(0.3, audioLevel * 1.6)})` }} />
-                        <span className="meter-bar" style={{ transform: `scaleY(${Math.max(0.2, audioLevel * 0.9)})` }} />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Right: Controls */}
-                  <div className="status-controls-group">
-                    {isPaused ? (
-                      <button
-                        type="button"
-                        className="status-control-btn resume"
-                        onClick={handleResumeListening}
-                        title="Resume listening"
-                        aria-label="Resume listening"
-                      >
-                        <Play size={12} />
-                        <span>Resume</span>
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="status-control-btn pause"
-                        onClick={handlePauseListening}
-                        title="Pause listening"
-                        aria-label="Pause listening"
-                      >
-                        <Pause size={12} />
-                        <span>Pause</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      className="status-control-btn stop"
-                      onClick={handleStopListening}
-                      title="Stop microphone"
-                      aria-label="Stop microphone"
-                    >
-                      <Square size={11} />
-                      <span>Stop</span>
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-              {micErrorMessage && (
-                <div className="tom-mic-error-pill">
-                  <span>{micErrorMessage}</span>
-                  <button type="button" className="error-retry-btn" onClick={handleStartListening}>Retry</button>
-                </div>
-              )}
-            </div>
-          )}
         </div>
-
         {activeNav === 'wardrobe' ? (
-          <WardrobePanel
-            isOpen={true}
-            onClose={() => setActiveNav('home')}
-            progression={progression}
-            onUpdateProgression={setProgression}
-            onSpeechComment={(text) => showSpeech(text, 4000)}
-          />
+          <WardrobePanel isOpen onClose={() => handleSelectNav('home')}
+            progression={progression} onUpdateProgression={setProgression}
+            onSpeechComment={text => showSpeech(text, 2400)} />
+        ) : activeNav === 'room' ? (
+          <RoomPanel onClose={() => handleSelectNav('home')}
+            progression={progression} onUpdateProgression={setProgression} />
         ) : (
-        <InteractionMenu
-          onTriggerAction={triggerAction}
-          onReset={resetToIdle}
-          currentAction={currentAction}
-          isMuted={isMuted}
-          onToggleMute={handleToggleMute}
-          annoyanceCount={annoyanceCount}
-          activeTab={activeTab}
-          setActiveTab={setActiveTab}
-          gfName={settings.gfName}
-          ayushName={settings.ayushName}
-          onAyushReply={handleAyushChatReply}
-        />
-
+          <InteractionMenu
+            onTriggerAction={triggerAction}
+            currentAction={currentAction}
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            gfName={settings.gfName}
+            ayushName={settings.ayushName}
+            onAyushReply={handleAyushChatReply}
+          >
+            <button type="button" className={`talk-key ${isListening ? 'listening' : ''}`}
+              onClick={isPaused ? handleResumeListening : isListening ? handlePauseListening : handleStartListening}
+              aria-label={isPaused ? 'Resume listening' : isListening ? 'Pause listening' : 'Tap to talk to Ayush'}>
+              {isVoiceActive ? (isPaused ? <Play /> : <Pause />) : <span className="toy toy-mic" aria-hidden="true" />}
+              <span>{isPaused ? 'Resume' : isListening ? 'Pause' : 'Talk'}</span>
+            </button>
+          </InteractionMenu>
         )}
-
-        {/* Persistent Bottom Navigation Bar */}
-        <BottomNavigation
-          activeNav={activeNav}
-          onSelectNav={handleSelectNav}
-        />
+        {!editing && activeTab === 'play' && <BottomNavigation onSelectNav={handleSelectNav} />}
+        {activeTab === 'play' && !editing && (micErrorMessage || isVoiceActive) && (
+          <div className="voice-feedback">
+            {micErrorMessage ? (
+              <>
+                <span role="alert">{micErrorMessage}</span>
+                <button type="button" onClick={handleStartListening}>Retry</button>
+                <button type="button" onClick={() => { handleStopListening(); setMicErrorMessage(''); }}
+                  aria-label="Dismiss microphone error"><X size={17} /></button>
+              </>
+            ) : (
+              <>
+                <div className="voice-meter" ref={meterRef} aria-hidden="true"><i /><i /><i /></div>
+                <span role="status">{isPaused ? 'Paused'
+                  : listeningState === LISTENING_STATES.CAPTURING ? 'Hearing you'
+                  : listeningState === LISTENING_STATES.SPEAKING ? 'Speaking'
+                  : listeningState === LISTENING_STATES.LISTENING ? 'Listening'
+                  : 'Getting ready'}</span>
+                <button type="button" onClick={handleStopListening} aria-label="Stop microphone"><Square size={13} fill="currentColor" /> Stop</button>
+              </>
+            )}
+          </div>
+        )}
       </main>
 
       {/* Activities / Mini-Games Hub Sheet */}
@@ -955,14 +865,6 @@ export default function App() {
         onClose={() => setActiveNav('home')}
         gfName={settings.gfName}
         ayushName={settings.ayushName}
-      />
-
-      {/* Room Themes & Atmosphere Sheet */}
-      <RoomPanel
-        isOpen={activeNav === 'room'}
-        onClose={() => setActiveNav('home')}
-        progression={progression}
-        onUpdateProgression={setProgression}
       />
 
       {/* Character Actions Sheet */}
@@ -977,6 +879,7 @@ export default function App() {
 
       {/* Onboarding Welcome Tutorial */}
       <OnboardingModal
+        key={String(isOnboardingOpen)}
         isOpen={isOnboardingOpen}
         onClose={() => {
           setIsOnboardingOpen(false);

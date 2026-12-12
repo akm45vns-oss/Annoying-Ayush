@@ -3,12 +3,11 @@ import { X, Trophy, Timer, Sparkles } from 'lucide-react';
 import { soundManager } from '../../utils/audioEffects';
 
 const getRandomTarget = () => {
-  const emojis = ['💖', '💋', '⭐', '🌸', '🧸', '🍬'];
   return {
-    id: 1,
+    id: Math.random(),
     x: Math.floor(15 + Math.random() * 70),
-    y: Math.floor(15 + Math.random() * 70),
-    emoji: emojis[Math.floor(Math.random() * emojis.length)]
+    y: Math.floor(37 + Math.random() * 42),
+    art: ['heart', 'wings', 'kiss'][Math.floor(Math.random() * 3)]
   };
 };
 
@@ -19,19 +18,7 @@ export default function TapChallengeGame({ onFinish, onClose, gfName = 'Babe' })
   const [target, setTarget] = useState(getRandomTarget);
   const timerRef = useRef(null);
 
-  const spawnTarget = useCallback(() => {
-    const emojis = ['💖', '💋', '⭐', '🌸', '🧸', '🍬'];
-    const randomEmoji = emojis[Math.floor(Math.random() * emojis.length)];
-    // Random position within safe inner area 15% - 85%
-    const nextX = Math.floor(15 + Math.random() * 70);
-    const nextY = Math.floor(15 + Math.random() * 70);
-    setTarget({
-      id: Date.now() + Math.random(),
-      x: nextX,
-      y: nextY,
-      emoji: randomEmoji
-    });
-  }, []);
+  const spawnTarget = useCallback(() => setTarget(getRandomTarget()), []);
 
   useEffect(() => {
     timerRef.current = setInterval(() => {
@@ -102,7 +89,7 @@ export default function TapChallengeGame({ onFinish, onClose, gfName = 'Babe' })
               onClick={handleTapTarget}
               aria-label="Tap target"
             >
-              <span>{target.emoji}</span>
+              <span className={`toy toy-${target.art}`} aria-hidden="true" />
             </button>
           </div>
         ) : (

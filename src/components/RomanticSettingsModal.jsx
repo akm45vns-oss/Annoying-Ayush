@@ -56,12 +56,13 @@ export default function RomanticSettingsModal({
     return map;
   });
   const mediaRecorderRef = useRef(null);
-  const recordingRequest = useRef(0);
+  const recordingRequest = useRef({ id: 0 });
   const [recordError, setRecordError] = useState('');
 
   useEffect(() => {
+    const request = recordingRequest.current;
     return () => {
-      recordingRequest.current++;
+      request.id++;
       const recorder = mediaRecorderRef.current;
       if (recorder) {
         recorder.onstop = null;
@@ -79,13 +80,13 @@ export default function RomanticSettingsModal({
 
   const startVoiceRecording = async (actionId) => {
     if (recordingAction || mediaRecorderRef.current) return;
-    const request = ++recordingRequest.current;
+    const request = ++recordingRequest.current.id;
     setRecordError('');
     setRecordingAction(actionId);
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (request !== recordingRequest.current) {
+      if (request !== recordingRequest.current.id) {
         stream.getTracks().forEach(track => track.stop());
         return;
       }
@@ -98,19 +99,19 @@ export default function RomanticSettingsModal({
         mediaRecorderRef.current = null;
         try {
           await ayushVoicePack.saveActionVoiceBlob(actionId, new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
-          if (request !== recordingRequest.current) return;
+          if (request !== recordingRequest.current.id) return;
           setVoicePackRecordings(prev => ({ ...prev, [actionId]: true }));
-          soundManager.playSparkle();
+          soundManager.playChime();
         } catch {
-          if (request === recordingRequest.current) setRecordError('Could not save this clip. Try a shorter recording.');
+          if (request === recordingRequest.current.id) setRecordError('Could not save this clip. Try a shorter recording.');
         } finally {
-          if (request === recordingRequest.current) setRecordingAction(null);
+          if (request === recordingRequest.current.id) setRecordingAction(null);
         }
       };
       mr.start();
     } catch {
       stream?.getTracks().forEach(track => track.stop());
-      if (request === recordingRequest.current) {
+      if (request === recordingRequest.current.id) {
         mediaRecorderRef.current = null;
         setRecordingAction(null);
         setRecordError('Could not record. Check microphone permission and try again.');
@@ -122,7 +123,7 @@ export default function RomanticSettingsModal({
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     } else {
-      recordingRequest.current++;
+      recordingRequest.current.id++;
       setRecordingAction(null);
     }
   };
@@ -132,7 +133,7 @@ export default function RomanticSettingsModal({
     try {
       await ayushVoicePack.saveActionVoiceBlob(actionId, file);
       setVoicePackRecordings((prev) => ({ ...prev, [actionId]: true }));
-      soundManager.playSparkle();
+      soundManager.playChime();
     } catch (err) {
       console.warn('Audio upload failed:', err);
     }
@@ -217,7 +218,7 @@ export default function RomanticSettingsModal({
               <Settings size={18} />
             </div>
             <div>
-              <h2 id="settings-modal-title" className="modal-heading">Personalize Settings</h2>
+              <h2 id="settings-modal-title" className="modal-heading">Settings</h2>
               <p className="modal-subheading">Customize names, romance & features</p>
             </div>
           </div>
@@ -245,7 +246,7 @@ export default function RomanticSettingsModal({
             }}
           >
             <Heart size={14} />
-            <span>Couple 💕</span>
+            <span>Couple</span>
           </button>
           <button
             type="button"
@@ -256,7 +257,7 @@ export default function RomanticSettingsModal({
             }}
           >
             <Mic size={14} />
-            <span>Sound & Voice 🎙️</span>
+            <span>Audio</span>
           </button>
           <button
             type="button"
@@ -267,7 +268,7 @@ export default function RomanticSettingsModal({
             }}
           >
             <Settings size={14} />
-            <span>App & More ⚙️</span>
+            <span>More</span>
           </button>
         </div>
 
@@ -737,7 +738,7 @@ export default function RomanticSettingsModal({
                       type="button"
                       className="action-pill-btn install-app-btn"
                       onClick={() => {
-                        soundManager.playSparkle();
+                        soundManager.playChime();
                         onInstallApp();
                       }}
                       title="Install Annoying Ayush to phone home screen"

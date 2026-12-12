@@ -4,140 +4,45 @@ import { ROOM_THEMES } from '../utils/roomSettings';
 import { saveProgression } from '../utils/progressionStorage';
 import { soundManager } from '../utils/audioEffects';
 
-export default function RoomPanel({
-  isOpen,
-  onClose,
-  progression,
-  onUpdateProgression
-}) {
-  if (!isOpen) return null;
+const lighting = [
+  ['day', 'Daylight', Sun], ['sunset', 'Sunset', Sunset], ['night', 'Night', Moon]
+];
 
-  const currentTheme = progression.room?.currentTheme || 'studio';
-  const currentLighting = progression.room?.currentLighting || 'day';
-
-  const handleSelectTheme = (themeId) => {
+export default function RoomPanel({ onClose, progression, onUpdateProgression }) {
+  const { currentTheme, currentLighting } = progression.room;
+  function changeRoom(changes) {
     soundManager.playPop();
-    const updated = {
-      ...progression,
-      room: {
-        ...progression.room,
-        currentTheme: themeId
-      }
-    };
+    const updated = { ...progression, room: { ...progression.room, ...changes } };
     saveProgression(updated);
     onUpdateProgression(updated);
-  };
-
-  const handleSetLighting = (mode) => {
-    soundManager.playPop();
-    const updated = {
-      ...progression,
-      room: {
-        ...progression.room,
-        currentLighting: mode
-      }
-    };
-    saveProgression(updated);
-    onUpdateProgression(updated);
-  };
+  }
 
   return (
-    <div className="bottom-sheet-backdrop" onClick={onClose}>
-      <div 
-        className="bottom-sheet-card room-sheet"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Room & Environment Customization"
-      >
-        <div className="sheet-handle" />
-
-        <div className="sheet-header">
-          <div className="sheet-title-group">
-            <h2 className="sheet-title">Room & Atmosphere 🛋️</h2>
-          </div>
-          <button 
-            type="button" 
-            className="sheet-close-btn" 
-            onClick={onClose}
-            aria-label="Close room settings"
-          >
-            <X size={20} />
-          </button>
+    <section className="room-editor" aria-label="Room and lighting">
+      <div className="sheet-header">
+        <h2 className="sheet-title">Your room</h2>
+        <button type="button" className="sheet-close-btn" onClick={onClose} aria-label="Close room settings"><X /></button>
+      </div>
+      <div className="room-options">
+        <div className="light-options" role="group" aria-label="Lighting">
+          {lighting.map(([id, title, Icon]) => (
+            <button type="button" key={id} aria-pressed={currentLighting === id}
+              onClick={() => changeRoom({ currentLighting: id })}>
+              <Icon size={18} />{title}
+            </button>
+          ))}
         </div>
-
-        {/* Lighting Mode Presets */}
-        <div className="room-section">
-          <h3 className="section-label">Atmosphere & Lighting</h3>
-          <div className="lighting-preset-pills">
-            <button
-              type="button"
-              className={`lighting-pill ${currentLighting === 'day' ? 'active' : ''}`}
-              onClick={() => handleSetLighting('day')}
-            >
-              <Sun size={15} />
-              <span>Daylight</span>
+        <div className="room-previews">
+          {ROOM_THEMES.map(theme => (
+            <button type="button" key={theme.id} aria-pressed={currentTheme === theme.id}
+              onClick={() => changeRoom({ currentTheme: theme.id })}>
+              <img src={`/studio/${theme.id}.webp`} alt="" />
+              {currentTheme === theme.id && <Check className="theme-check" size={24} strokeWidth={3} />}
+              {theme.name}
             </button>
-            <button
-              type="button"
-              className={`lighting-pill ${currentLighting === 'sunset' ? 'active' : ''}`}
-              onClick={() => handleSetLighting('sunset')}
-            >
-              <Sunset size={15} />
-              <span>Sunset Glow</span>
-            </button>
-            <button
-              type="button"
-              className={`lighting-pill ${currentLighting === 'night' ? 'active' : ''}`}
-              onClick={() => handleSetLighting('night')}
-            >
-              <Moon size={15} />
-              <span>Starry Night</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Room Themes Grid */}
-        <div className="room-section">
-          <h3 className="section-label">Room Themes</h3>
-          <div className="room-themes-grid">
-            {ROOM_THEMES.map((theme) => {
-              const isSelected = currentTheme === theme.id;
-
-              return (
-                <div 
-                  key={theme.id} 
-                  className={`room-theme-card ${isSelected ? 'selected' : ''}`}
-                >
-                  <div className="theme-color-banner" style={{ background: theme.wallColor }}>
-                    <span className="theme-icon">{theme.icon}</span>
-                    {isSelected && (
-                      <div className="theme-selected-badge">
-                        <Check size={14} />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="theme-info">
-                    <h4 className="theme-name">{theme.name}</h4>
-                    <p className="theme-desc">{theme.description}</p>
-                  </div>
-
-                  <div className="theme-actions">
-                    <button
-                      type="button"
-                      className={`theme-btn ${isSelected ? 'btn-active' : 'btn-apply'}`}
-                      onClick={() => handleSelectTheme(theme.id)}
-                    >
-                      {isSelected ? 'Active Room' : 'Apply'}
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

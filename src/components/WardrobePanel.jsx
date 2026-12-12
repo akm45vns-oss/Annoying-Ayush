@@ -11,7 +11,9 @@ export default function WardrobePanel({
   onUpdateProgression,
   onSpeechComment
 }) {
-  const [activeCategory, setActiveCategory] = useState('shirt');
+  const [activeCategory, setActiveCategory] = useState(() =>
+    normalizeWardrobe(progression.wardrobe?.equipped).top.startsWith('tshirt_') ? 'tshirt' : 'shirt'
+  );
 
   if (!isOpen) return null;
 
@@ -37,9 +39,6 @@ export default function WardrobePanel({
     saveProgression(updated);
     onUpdateProgression(updated);
 
-    if (onSpeechComment) {
-      onSpeechComment("How do I look?");
-    }
   };
 
   const handleRandomize = () => {
@@ -61,16 +60,12 @@ export default function WardrobePanel({
     saveProgression(updated);
     onUpdateProgression(updated);
 
-    if (onSpeechComment) {
-      onSpeechComment("Ooh! Check out this brand new combo! 🎲✨");
-    }
+    setActiveCategory(newEquipped.top.startsWith('tshirt_') ? 'tshirt' : 'shirt');
   };
 
   const handleSaveLook = () => {
     soundManager.playPop();
-    if (onSpeechComment) {
-      onSpeechComment("I look amazing! Look saved forever! 💖✨");
-    }
+    onSpeechComment?.("Look saved!");
     onClose();
   };
 
@@ -89,7 +84,7 @@ export default function WardrobePanel({
         {/* Wardrobe Header */}
         <div className="wardrobe-header">
           <div className="wardrobe-title-wrap">
-            <h2 className="wardrobe-title">Ayush's Wardrobe</h2>
+            <h2 className="wardrobe-title">Wardrobe</h2>
           </div>
           <button 
             type="button" 
@@ -121,7 +116,7 @@ export default function WardrobePanel({
         </div>
 
         {/* Outfit previews */}
-        <div className="wardrobe-grid-container">
+        <div className="wardrobe-grid-container" key={activeCategory}>
           <div className="wardrobe-gallery">
             {items.map((item) => {
               const isEquipped = equipped[currentCategoryKey] === item.id;
@@ -142,7 +137,8 @@ export default function WardrobePanel({
                     </span>
                   )}
 
-                  <img className="garment-preview" src={`/wardrobe/${item.id}.jpg`} alt="" />
+                  <img className="garment-preview" src={item.id === 'tshirt_original' ? '/wardrobe/tshirt_forest.jpg' : `/wardrobe/${item.id}.jpg`}
+                    data-tone={item.id === 'tshirt_original' ? 'lilac' : undefined} alt="" />
 
                   <span className="wardrobe-card-text">
                     <span className="wardrobe-item-title">{item.name}</span>
