@@ -10,6 +10,7 @@
 
 import { createRateLimiter, getClientIp } from './rateLimiter.js';
 import { verifyApiAccess } from './authMiddleware.js';
+import { generateOfflineFallback } from '../src/utils/aiPersonality.js';
 import { getBanterReply } from '../src/utils/chatBanter.js';
 
 // Process-local bounded rate limiter for chat (25 requests/minute per client IP, global cap 500)
@@ -158,86 +159,6 @@ function inferCharacterReaction(text = '') {
   return 'happy';
 }
 
-// Built-in intelligent offline fallback generator (guarantees zero-failure resilience)
-function generateServerFallback(userText = '', gfName = 'Babe', ayushName = 'Ayush') {
-  const lower = userText.toLowerCase().trim();
-
-  const pools = {
-    veryHappy: [
-      'Areeee meri kida!! Ab toh party banti hai!',
-      'Meri hippopotamus!! Itna khush hoon na abhi, kya batau!',
-      'Yayyy elephant!! Idhar aao, ek bada sa hug!',
-      'Mere pyar Si butterfly!! Aaj toh smile hi nahi ruk rahi!',
-    ],
-    missYou: [
-      'Meri Jaan, tumhari hi yaad aa rahi thi.',
-      `Aww, come here 🥺 Sending you the biggest virtual hug until I can annoy you properly in real life!`,
-      `I miss you more, ${gfName}! Every single second without you is completely boring. ❤️`,
-      `Look at your screen... that's me sending 1,000 warm cuddles right to your heart! 🧸💕`,
-    ],
-    annoying: [
-      `Mission accomplished 😌 But admit it, your day would be so boring without me!`,
-      `Hey! That's '${ayushName}, your favorite human nuisance' to you! 😜`,
-      `I'm not annoying, I'm just aggressively affectionate! There's a big difference! 😂`,
-    ],
-    love: [
-      `I love you to the moon and beyond, ${gfName}. Forever and always! 💖`,
-      `You're stuck with me forever, just so you know. No returns or exchanges! 💍✨`,
-      `My heart literally does backflips whenever you talk to me. 🥰`,
-    ],
-    hungryOrTired: [
-      `Please eat something yummy right now and get some rest! I worry about you, you know. 🥺🍲`,
-      `Drink some water and lie down for a bit. I'm right here watching over you! 🧸💤`,
-    ],
-    tease: [
-      `Careful now, or I'll poke your cheek through the screen! 👆😜`,
-      `Who gave you permission to look this cute today?! It's honestly distracting. 😍`,
-    ],
-    greetings: [
-      'Kuchu Kuchu, kya kar rahi ho?',
-      'Sona Babu, kaisa tha aaj ka din?',
-      `Hey beautiful! What's the plan for today? Thinking about me, hopefully? 😉`,
-      `Look who's back! My favorite human! How was your day, ${gfName}? 💖`,
-    ],
-    kissesAndHugs: [
-      `Mwah! One kiss is never enough though... sending ten more! 😘💋`,
-      `Warmest bear hug incoming! Hold onto your phone tight! 🧸❤️`,
-    ],
-    general: [
-      `I'm always right here in your pocket whenever you need a smile, ${gfName}! 😊✨`,
-      `You know what? Talking to you is the best part of my entire day. ❤️`,
-      `Tell me everything! I'm all ears... well, cute cartoon ears! 🐰💬`,
-    ]
-  };
-
-  let pool = pools.general;
-  if (['extremely happy', 'so happy', 'super happy', 'really happy', 'best day', 'great news', 'got selected', 'i passed', 'we did it', 'got the job', 'finally done', 'yay'].some(phrase => lower.includes(phrase))) {
-    pool = pools.veryHappy;
-  } else if (lower.includes('miss') || lower.includes('where are you') || lower.includes('lonely')) {
-    pool = pools.missYou;
-  } else if (lower.includes('annoying') || lower.includes('irritating') || lower.includes('stop') || lower.includes('shut up')) {
-    pool = pools.annoying;
-  } else if (lower.includes('love') || lower.includes('marry') || lower.includes('date') || lower.includes('romantic')) {
-    pool = pools.love;
-  } else if (lower.includes('tired') || lower.includes('hungry') || lower.includes('sleep') || lower.includes('headache') || lower.includes('sad')) {
-    pool = pools.hungryOrTired;
-  } else if (lower.includes('cute') || lower.includes('funny') || lower.includes('tease') || lower.includes('silly')) {
-    pool = pools.tease;
-  } else if (lower.includes('hi') || lower.includes('hello') || lower.includes('hey') || lower.includes('morning') || lower.includes('night')) {
-    pool = pools.greetings;
-  } else if (lower.includes('kiss') || lower.includes('hug') || lower.includes('cuddle') || lower.includes('snuggle')) {
-    pool = pools.kissesAndHugs;
-  }
-
-  const reply = pool[Math.floor(Math.random() * pool.length)];
-  return {
-    reply,
-    reaction: inferCharacterReaction(reply),
-    isOfflineFallback: true
-  };
-}
-
-// Call Google Gemini API (API Key passed via x-goog-api-key header, not logged in query URL)
 async function callGemini(apiKey, systemPrompt, history, userMessage, model = 'gemini-flash-latest') {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
@@ -440,7 +361,7 @@ export async function handleChatRequest(req, res) {
 
   // If no keys configured at all, gracefully use intelligent offline fallback
   if (!groqKey && !geminiKey && !openaiKey) {
-    const fallback = generateServerFallback(userMessage, gfName, ayushName);
+    const fallback = generateOfflineFallback(userMessage, gfName, ayushName, previous?.content);
     res.statusCode = 200;
     res.end(JSON.stringify({
       ok: true,
@@ -500,9 +421,10 @@ export async function handleChatRequest(req, res) {
   // TIER 4: Fail-Safe Offline Contextual Engine (Never leaves user hanging)
   // =========================================================================
   if (!replyText) {
-    const fallback = generateServerFallback(userMessage, gfName, ayushName);
-    replyText = fallback.reply;
-    providerName = 'offline-fallback';
+    const fallback = generateOfflineFallback(userMessage, gfName, ayushName, previous?.content);
+    res.statusCode = 200;
+    res.end(JSON.stringify({ ok: true, configured: true, ...fallback, provider: 'offline-fallback' }));
+    return;
   }
 
   const reaction = inferCharacterReaction(replyText);

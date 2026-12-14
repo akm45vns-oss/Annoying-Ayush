@@ -1,6 +1,16 @@
-import React, { useState } from 'react';
-import { X, Trophy, Sparkles, CheckCircle2, XCircle } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Trophy, CheckCircle2, XCircle } from 'lucide-react';
+import GameResultActions from './GameResultActions';
 import { soundManager } from '../../utils/audioEffects';
+
+function shuffle(values) {
+  const items = [...values];
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [items[i], items[j]] = [items[j], items[i]];
+  }
+  return items;
+}
 
 const getQuizQuestions = (gfName, ayushName) => {
   const rawPool = [
@@ -31,15 +41,18 @@ const getQuizQuestions = (gfName, ayushName) => {
     },
     {
       question: `When you need a warm hug from ${ayushName}, what can you do?`,
-      options: ["Press and hold him for 500ms 🫂", "Throw your phone", "Turn off the screen", "Wait until next year"],
+      options: ["Press and hold him for a hug 🫂", "Throw your phone", "Turn off the screen", "Wait until next year"],
       correct: 0
     }
   ];
-  return [...rawPool].sort(() => 0.5 - Math.random()).slice(0, 5);
+  return shuffle(rawPool).slice(0, 5).map(({ question, options, correct }) => {
+    const choices = shuffle(options);
+    return { question, options: choices, correct: choices.indexOf(options[correct]) };
+  });
 };
 
 export default function QuickQuizGame({
-  onFinish,
+  onFinish, onReplay,
   onClose,
   gfName = 'Babe',
   ayushName = 'Ayush'
@@ -48,6 +61,9 @@ export default function QuickQuizGame({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
+  const advanceTimer = useRef(null);
+  useEffect(() => () => clearTimeout(advanceTimer.current), []);
+
   const [isAnswered, setIsAnswered] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
 
@@ -66,7 +82,7 @@ export default function QuickQuizGame({
       soundManager.playBoing();
     }
 
-    setTimeout(() => {
+    advanceTimer.current = setTimeout(() => {
       if (currentIndex + 1 >= questions.length) {
         setIsGameOver(true);
       } else {
@@ -75,10 +91,6 @@ export default function QuickQuizGame({
         setSelectedOption(null);
       }
     }, 1300);
-  };
-
-  const handleClaim = () => {
-    onFinish(score);
   };
 
   return (
@@ -149,14 +161,7 @@ export default function QuickQuizGame({
             <div className="summary-trophy">🧠</div>
             <h3 className="summary-title">Quiz Completed, {gfName}!</h3>
             <p className="summary-score">Final Score: <strong>{score}</strong> / 100 pts</p>
-            <button 
-              type="button" 
-              className="claim-reward-btn"
-              onClick={handleClaim}
-            >
-              <Sparkles size={18} />
-              <span>Great Job! Continue</span>
-            </button>
+            <GameResultActions game="quiz" value={score} unit="pts" onReplay={onReplay} onFinish={onFinish} />
           </div>
         )}
       </div>

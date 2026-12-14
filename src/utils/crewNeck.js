@@ -8,10 +8,34 @@ import {
 export function createCrewNeck(source, item) {
   const positions = [], colors = [], joints = [], weights = [], indices = [];
   const bones = source.skeleton.bones;
+  const vest = item.id.startsWith('vest_');
   const fabric = new Color(item.color);
   const trim = fabric.clone().multiplyScalar(0.72);
   const skin = new Color('#ab7559');
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.94, side: DoubleSide });
+  if (vest) {
+    // Define the binding in bind space. A vertex-only color change leaves
+    // jagged steps along the curves of the straps on this low-poly mesh.
+    material.onBeforeCompile = shader => {
+      shader.uniforms.shoulderTone = { value: skin };
+      shader.vertexShader = 'varying vec3 vestPos;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nvestPos = position;'
+      );
+      shader.fragmentShader = 'varying vec3 vestPos; uniform vec3 shoulderTone;\n' +
+        shader.fragmentShader.replace('#include <color_fragment>', `
+          #include <color_fragment>
+          if (vestPos.y > 1.33) {
+            float x = abs(vestPos.x);
+            float armhole = .204 - .082 * smoothstep(1.35, 1.535, vestPos.y) - x;
+            float depth = mix(.056, .119, smoothstep(-.067, .012, vestPos.z));
+            float collar = length(vec2(x, (1.596 - vestPos.y) * .077 / depth)) - .077;
+            float edge = min(armhole, collar);
+            float aa = clamp(.5 * fwidth(edge), .0008, .005);
+            vec3 cloth = diffuseColor.rgb * mix(.58, 1., smoothstep(.008-aa, .008+aa, edge));
+            diffuseColor.rgb = mix(shoulderTone, cloth, smoothstep(-aa, aa, edge));
+          }`);
+    };
+  }
   function tube(rings, across = 0) {
     const start = positions.length / 3;
     const segments = 48;
@@ -24,6 +48,11 @@ export function createCrewNeck(source, item) {
         const xyz = across
           ? [(axis + .028 * Math.max(0, 1 - (axis - .143) / .19)) * across, 1.504 + radius * c, center + depth * s]
           : [radius * c, axis, center + depth * s];
+        if (vest && !across && axis < 1.08) {
+          // Leave enough ease for the waistband when the hips turn.
+          xyz[0] *= 1.025;
+          xyz[2] *= 1.025;
+        }
         // Let the neckline dip in front. Uneven vertical folds keep the hem
         // and side seams from reading as a perfectly smooth cylinder.
         if (!across) {
@@ -80,7 +109,14 @@ export function createCrewNeck(source, item) {
   for (const side of [-1,1]) {
     const prefix=side===1?'Left':'Right';
     const arm=prefix+'Arm', fore=prefix+'ForeArm', hand=prefix+'Hand';
-    tube([
+    if (vest) {
+      tube([
+        [.144,.012,.01,-.037,skin,arm], [.16,.05,.054,-.037,skin,arm],
+        [.19,.069,.076,-.037,skin,arm], [.218,.074,.078,-.037,skin,arm],
+        [.245,.072,.073,-.038,skin,arm], [.269,.064,.068,-.039,skin,arm],
+        [.30,.058,.060,-.042,skin,arm], [.336,.056,.057,-.044,skin,arm]
+      ],side);
+    } else tube([
       // Round the cap around the shoulder pivot instead of stretching a
       // diagonal seam between the torso and an already rotated upper arm.
       [.143,.004,.005,-.037,fabric,arm], [.147,.032,.036,-.037,fabric,arm],
@@ -105,6 +141,7 @@ export function createCrewNeck(source, item) {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const mesh=new SkinnedMesh(geometry,material);
+  mesh.name = vest ? 'cotton_vest' : 'crew_neck';
   mesh.bind(source.skeleton,source.bindMatrix);
   mesh.frustumCulled=false;
   source.parent.add(mesh);

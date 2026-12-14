@@ -25,71 +25,37 @@ describe('Minimal Talking Tom Experience — UI Simplification Verification', ()
     'utf8'
   );
 
-  it('InteractionMenu provides strictly two primary navigation buttons: Play & Romance and AI Chat', () => {
-    // Must contain Play & Romance and AI Chat
-    assert.match(interactionMenuSource, /Play & Romance 💖/);
-    assert.match(interactionMenuSource, /AI Chat 💬/);
-
-    // Must NOT contain Voice & Repeat as a 3rd navigation tab
-    assert.doesNotMatch(interactionMenuSource, /Voice & Repeat/);
-
-    // Must NOT contain menu-meta-bar (Sound ON pill, Reset button, Listening badge)
-    assert.doesNotMatch(interactionMenuSource, /menu-meta-bar/);
-    assert.doesNotMatch(interactionMenuSource, /Sound ON/);
-    assert.doesNotMatch(interactionMenuSource, /Listening to you/);
-    assert.doesNotMatch(interactionMenuSource, /Listening for your speech/);
-
-    // Must NOT render VoicePanel inside InteractionMenu
-    assert.doesNotMatch(interactionMenuSource, /<VoicePanel/);
+  it('keeps Play & Romance and AI Chat on either side of the single talk control', () => {
+    assert.match(interactionMenuSource, /Play &amp; Romance[\s\S]*\{children\}[\s\S]*AI Chat/);
+    assert.doesNotMatch(interactionMenuSource, /Voice & Repeat|menu-meta-bar|<VoicePanel/);
+    assert.match(interactionMenuSource, /select\('romance'\)/);
+    assert.match(interactionMenuSource, /select\('chat'\)/);
   });
 
-  it('InteractionMenu preserves all 6 romantic actions (kiss, hug, blush, cuddle, tease, love note)', () => {
-    assert.match(interactionMenuSource, /id:\s*'kiss'/);
-    assert.match(interactionMenuSource, /id:\s*'hug'/);
-    assert.match(interactionMenuSource, /id:\s*'blush'/);
-    assert.match(interactionMenuSource, /id:\s*'cuddle'/);
-    assert.match(interactionMenuSource, /id:\s*'laugh'/);
-    assert.match(interactionMenuSource, /id:\s*'loveNote'/);
+  it('maps all six romance actions to controls and exposes a back button', () => {
+    const ids = [...interactionMenuSource.matchAll(/\['(\w+)', '[^']+', '[^']+'\]/g)].map(match => match[1]);
+    assert.deepEqual(ids, ['kiss', 'hug', 'blush', 'cuddle', 'laugh', 'loveNote']);
+    assert.match(interactionMenuSource, /onTriggerAction\(id\)/);
+    assert.match(interactionMenuSource, /aria-label="Back to home"/);
   });
 
-  it('Header renders an unobtrusive mic status pill without duplicate chat buttons', () => {
-    assert.match(headerSource, /header-mic-pill/);
-    assert.match(headerSource, /Voice On/);
-    assert.match(headerSource, /Voice Off/);
+  it('keeps the header limited to the secret, sound and settings', () => {
+    assert.equal(headerSource.match(/<button\b/g).length, 3);
+    assert.match(headerSource, /aria-label="Secret heart button"/);
+    assert.match(headerSource, /aria-label="Open settings"/);
+    assert.match(headerSource, /isMuted \? 'Turn sound on' : 'Mute sound'/);
   });
 
-  it('AyushScene camera and OrbitControls are framed to ensure character head and face are completely visible without clipping', () => {
-    assert.match(sceneSource, /position:\s*\[0,\s*0\.38,\s*3\.24\]/);
-    assert.match(sceneSource, /fov:\s*44/);
-    assert.match(sceneSource, /target=\{\[0,\s*0\.38,\s*0\]\}/);
-    assert.match(sceneSource, /FaceFocusedCameraController/);
-    assert.match(sceneSource, /desiredTargetY = THREE\.MathUtils\.lerp\(0\.38,\s*0\.98,\s*zoomProgress\)/);
-
-    // Verify mathematical bounds guarantee zero head clipping and prominent 75-85% framing:
-    // Distance = 3.24, FOV = 44 deg => Half-frustum height = 3.24 * tan(22 deg) ~ 1.309
-    // Full frustum height = 2.618 units.
-    // Model height = 2.18 units => 2.18 / 2.618 = 83.3% of vertical canvas height (within 75-85% requirement)
-    // Target Y = 0.38 => Top of frustum = 0.38 + 1.309 = 1.689
-    // Hair top = 1.30 in custom model => Headroom is +0.389 units
-    const targetY = 0.38;
-    const distance = 3.24;
-    const halfFovRad = (44 / 2) * (Math.PI / 180);
-    const frustumTop = targetY + distance * Math.tan(halfFovRad);
-    const hairTop = 1.30;
-    assert.ok(frustumTop > hairTop, `Frustum top (${frustumTop.toFixed(3)}) must be strictly above hair top (${hairTop})`);
-
-    const frustumHeight = 2 * distance * Math.tan(halfFovRad);
-    const framingRatio = 2.18 / frustumHeight;
-    assert.ok(framingRatio >= 0.75 && framingRatio <= 0.85, `Framing ratio (${(framingRatio * 100).toFixed(1)}%) must be between 75% and 85%`);
-
-    // Verify close-up face focus at distance = 1.5:
-    const closeDistance = 1.5;
-    const faceTargetY = 0.98;
-    const closeFrustumTop = faceTargetY + closeDistance * Math.tan(halfFovRad);
-    const closeFrustumBottom = faceTargetY - closeDistance * Math.tan(halfFovRad);
-    // Character face is centered around 0.98 (jaw ~0.90, eyes ~1.04)
-    assert.ok(closeFrustumTop > 1.25, 'Face zoom top must cover the head and eyes');
-    assert.ok(closeFrustumBottom > 0.30, 'Face zoom bottom must exclude the stomach/belt');
+  it('fits head and feet within the actual fixed camera, including a margin for movement', () => {
+    const [, y, z, degrees] = sceneSource.match(/position: \[0, ([\d.]+), ([\d.]+)\].*fov: ([\d.]+)/).map(Number);
+    const model = fs.readFileSync('src/components/CustomAyushModel.jsx', 'utf8');
+    const height = Number(model.match(/const targetHeight = ([\d.]+);/)[1]);
+    const feet = Number(model.match(/clone\.position\.y = ([-\d.]+) - bottomY/)[1]);
+    const half = z * Math.tan(degrees * Math.PI / 360);
+    assert.ok(y - half < feet - 0.04 && y + half > feet + height + 0.04);
+    assert.ok(height / (half * 2) > 0.80);
+    assert.match(sceneSource, /camera=\{CAMERA\}/);
+    assert.match(sceneSource, /paused \|\| !inView \? 'never' : 'always'/);
   });
 
   it('Settings modal contains Indian language recognition selection with honest capability indicators', () => {
@@ -119,27 +85,19 @@ describe('Minimal Talking Tom Experience — UI Simplification Verification', ()
     assert.doesNotMatch(onPhraseFinalizedBlock, /showSpeech\(/);
   });
 
-  it('App.jsx renders a single clear start prompt when hands-free listening is not active', () => {
-    assert.match(appSource, /tom-start-prompt-btn/);
-    assert.match(appSource, /Tap to Talk to Ayush 🎙️/);
+  it('uses the same primary button for start, pause and resume with a separate stop control', () => {
+    assert.equal(appSource.match(/Tap to talk to Ayush/g).length, 1);
+    assert.match(appSource, /isPaused \? 'Resume listening' : isListening \? 'Pause listening'/);
+    assert.match(appSource, /onClick=\{handleStopListening\} aria-label="Stop microphone"/);
   });
 
-  it('CustomAyushModel suppresses WalkAndTalk loops during idle and provides natural relaxed arm pose', () => {
-    const modelSource = fs.readFileSync(path.resolve(process.cwd(), 'src/components/CustomAyushModel.jsx'), 'utf8');
-    // WalkAndTalk must only play during dance; must stop and reset during idle/romantic actions
-    assert.match(modelSource, /currentAction === 'dance'/);
-    assert.match(modelSource, /act\.stop\(\)/);
-    assert.match(modelSource, /act\.reset\(\)/);
-
-    // Natural relaxed arm pose targets
-    assert.match(modelSource, /targetLeftArmX = 1\.42/);
-    assert.match(modelSource, /targetRightArmX = 1\.40/);
-    assert.match(modelSource, /targetLeftForeArmX = 0\.20/);
-    assert.match(modelSource, /targetRightForeArmX = 0\.22/);
-
-    // Initial frame pre-applied in useMemo on cloned scene to avoid bind pose flash
-    assert.match(modelSource, /la\.rotation\.set\(1\.42,\s*0\.08,\s*-0\.04\)/);
-    assert.match(modelSource, /ra\.rotation\.set\(1\.40,\s*-0\.10,\s*0\.04\)/);
+  it('reserves imported clips for dancing and keeps the bundled rig planted', () => {
+    const model = fs.readFileSync('src/components/CustomAyushModel.jsx', 'utf8');
+    assert.match(model, /bones\.poseArms \|\| reducedMotion \|\| currentAction !== 'dance'/);
+    assert.match(model, /return \(\) => clip\?\.stop\(\)/);
+    assert.match(model, /createArmPoses\(b\)/);
+    assert.match(model, /bones\.poseArms\(currentAction,/);
+    assert.match(model, /handlePointerDown\(e, 'nose'\)/);
   });
 
   it('Verifies 3D rig forward kinematics: arms hang naturally beside torso near hips and do not point up', async () => {
@@ -180,11 +138,9 @@ describe('Minimal Talking Tom Experience — UI Simplification Verification', ()
 
     assert.ok(leftArm && rightArm && leftForeArm && rightForeArm && leftHand && rightHand && hips);
 
-    // Apply the exact relaxed idle pose used in CustomAyushModel
-    leftArm.rotation.set(1.30, 0.15, -0.05);
-    rightArm.rotation.set(1.30, -0.15, 0.05);
-    leftForeArm.rotation.set(0.35, 0, 0);
-    rightForeArm.rotation.set(0.35, 0, 0);
+    const { createArmPoses } = await import('../src/utils/armPoses.js');
+    const pose = createArmPoses({ leftArm, rightArm, leftForeArm, rightForeArm, leftHand, rightHand });
+    for (let frame = 0; frame < 120; frame++) pose('idle', frame / 60, 1 / 60, 0, false);
 
     root.updateMatrixWorld(true);
 

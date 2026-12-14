@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { X, Check, CheckCheck, Shuffle } from 'lucide-react';
-import { WARDROBE_CATEGORIES, WARDROBE_ITEMS, normalizeWardrobe } from '../utils/wardrobeData';
+import {
+  WARDROBE_CATEGORIES, WARDROBE_ITEMS, equipItem, getWardrobeItemById,
+  isEquipped, normalizeWardrobe, shuffleWardrobe
+} from '../utils/wardrobeData';
+import GarmentPreview from './GarmentPreview';
 import { saveProgression } from '../utils/progressionStorage';
 import { soundManager } from '../utils/audioEffects';
 
@@ -11,56 +15,38 @@ export default function WardrobePanel({
   onUpdateProgression,
   onSpeechComment
 }) {
-  const [activeCategory, setActiveCategory] = useState(() =>
-    normalizeWardrobe(progression.wardrobe?.equipped).top.startsWith('tshirt_') ? 'tshirt' : 'shirt'
-  );
+  const equipped = normalizeWardrobe(progression.wardrobe?.equipped);
+  const currentLook = WARDROBE_ITEMS.outfits.find(look => isEquipped(equipped, look));
+  const [activeCategory, setActiveCategory] = useState(() => {
+    if (currentLook) return 'outfits';
+    if (equipped.top.startsWith('vest_') || equipped.pants.startsWith('boxers_')) return 'innerwear';
+    return equipped.top.startsWith('tshirt_') ? 'tshirt' : 'shirt';
+  });
 
   if (!isOpen) return null;
+  const items = WARDROBE_ITEMS[activeCategory];
 
-  const equipped = normalizeWardrobe(progression.wardrobe?.equipped);
-  const currentCategoryKey = ['shirt', 'tshirt'].includes(activeCategory) ? 'top' : activeCategory;
-
-  const items = WARDROBE_ITEMS[activeCategory] || [];
-
-  const handleEquip = (categoryKey, itemId) => {
+  const applyLook = next => {
     soundManager.playPop();
-    const newEquipped = itemId;
-
     const updated = {
       ...progression,
-      wardrobe: {
-        ...progression.wardrobe,
-        equipped: {
-          ...equipped,
-          [categoryKey]: newEquipped
-        }
-      }
+      wardrobe: { ...progression.wardrobe, equipped: next }
     };
     saveProgression(updated);
     onUpdateProgression(updated);
-
   };
 
   const handleRandomize = () => {
-    soundManager.playPop();
-    const randomItem = items => items[Math.floor(Math.random() * items.length)].id;
-    const newEquipped = {
-      top: randomItem([...WARDROBE_ITEMS.shirt, ...WARDROBE_ITEMS.tshirt]),
-      pants: randomItem(WARDROBE_ITEMS.pants),
-      shoes: randomItem(WARDROBE_ITEMS.shoes)
-    };
-
-    const updated = {
-      ...progression,
-      wardrobe: {
-        ...progression.wardrobe,
-        equipped: newEquipped
-      }
-    };
-    saveProgression(updated);
-    onUpdateProgression(updated);
-
-    setActiveCategory(newEquipped.top.startsWith('tshirt_') ? 'tshirt' : 'shirt');
+    if (activeCategory === 'outfits') {
+      const otherLooks = items.filter(look => look !== currentLook && !look.pieces.pants.startsWith('boxers_'));
+      applyLook(equipItem(equipped, otherLooks[Math.floor(Math.random() * otherLooks.length)]));
+      return;
+    }
+    const next = shuffleWardrobe(equipped, activeCategory === 'innerwear');
+    applyLook(next);
+    if (activeCategory === 'shirt' || activeCategory === 'tshirt') {
+      setActiveCategory(next.top.startsWith('tshirt_') ? 'tshirt' : 'shirt');
+    }
   };
 
   const handleSaveLook = () => {
@@ -85,6 +71,7 @@ export default function WardrobePanel({
         <div className="wardrobe-header">
           <div className="wardrobe-title-wrap">
             <h2 className="wardrobe-title">Wardrobe</h2>
+            {currentLook && <span className="current-look" role="status">{currentLook.name}</span>}
           </div>
           <button 
             type="button" 
@@ -109,7 +96,7 @@ export default function WardrobePanel({
                 setActiveCategory(cat.id);
               }}
             >
-              <img className="wardrobe-tab-image" src={`/wardrobe/${cat.previewId}.jpg`} alt="" />
+              <GarmentPreview className="wardrobe-tab-image" item={getWardrobeItemById(cat.previewId)} />
               <span className="pill-label">{cat.label}</span>
             </button>
           ))}
@@ -119,26 +106,25 @@ export default function WardrobePanel({
         <div className="wardrobe-grid-container" key={activeCategory}>
           <div className="wardrobe-gallery">
             {items.map((item) => {
-              const isEquipped = equipped[currentCategoryKey] === item.id;
+              const selected = isEquipped(equipped, item);
 
               return (
                 <button
                   type="button"
                   aria-label={item.name}
-                  aria-pressed={isEquipped}
+                  aria-pressed={selected}
                   key={item.id} 
-                  className={`wardrobe-card ${isEquipped ? 'equipped' : ''}`}
-                  onClick={() => handleEquip(currentCategoryKey, item.id)}
+                  className={`wardrobe-card ${selected ? 'equipped' : ''}`}
+                  onClick={() => applyLook(equipItem(equipped, item))}
                 >
                   {/* Top-Right Equipped Check Badge */}
-                  {isEquipped && (
+                  {selected && (
                     <span className="wardrobe-equipped-check" title="Equipped">
                       <Check size={11} strokeWidth={3.5} />
                     </span>
                   )}
 
-                  <img className="garment-preview" src={item.id === 'tshirt_original' ? '/wardrobe/tshirt_forest.jpg' : `/wardrobe/${item.id}.jpg`}
-                    data-tone={item.id === 'tshirt_original' ? 'lilac' : undefined} alt="" />
+                  <GarmentPreview item={item} />
 
                   <span className="wardrobe-card-text">
                     <span className="wardrobe-item-title">{item.name}</span>
@@ -161,7 +147,7 @@ export default function WardrobePanel({
             aria-label="Randomize Outfit"
           >
             <Shuffle size={16} />
-            <span>Shuffle outfit</span>
+            <span>{activeCategory === 'innerwear' ? 'Shuffle set' : 'Shuffle outfit'}</span>
           </button>
 
           <button

@@ -104,7 +104,7 @@ export default function SecretLetterModal({
                 onResetUnlocks();
                 onClose();
               }}
-              title="Reset secret unlocks (for testing)"
+              title="Reset secret unlocks"
             >
               <RotateCcw size={12} />
               <span>Reset Secret</span>

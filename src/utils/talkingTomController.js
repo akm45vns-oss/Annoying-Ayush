@@ -401,6 +401,7 @@ export class TalkingTomController {
    * Stop active audio VAD and release microphone tracks
    */
   stopAudioVad() {
+    clearTimeout(this.micStartTimeout);
     if (this.captureNode) {
       this.captureNode.port.onmessage = null;
       this.captureNode.disconnect();
@@ -430,6 +431,16 @@ export class TalkingTomController {
     try {
       this.setState(LISTENING_STATES.STARTING);
       mic.onDisconnected = interrupt;
+      // Permission prompts can remain unanswered indefinitely, especially in WebViews.
+      this.micStartTimeout = setTimeout(() => {
+        if (!current()) return;
+        this.stopAudioVad();
+        this.isExplicitlyEnabled = false;
+        this.setState(LISTENING_STATES.ERROR, {
+          error: 'audio-capture',
+          message: 'Check microphone permission, then tap Retry.'
+        });
+      }, 15000);
       await mic.start();
       if (!current()) return;
       const ctx = mic.audioContext;
@@ -459,6 +470,7 @@ export class TalkingTomController {
       ctx.onstatechange = () => {
         if (ctx.state === 'interrupted' || ctx.state === 'suspended') interrupt();
       };
+      clearTimeout(this.micStartTimeout);
       this.setState(LISTENING_STATES.CALIBRATING);
     } catch (err) {
       if (!current()) return;

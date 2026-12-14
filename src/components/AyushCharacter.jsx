@@ -465,6 +465,9 @@ export default function AyushCharacter({
   const blushColor = '#ff7597';
   const hairColor = '#241c19';
   const outfit = normalizeWardrobe(equippedWardrobe);
+  const vest = outfit.top.startsWith('vest_');
+  const boxers = outfit.pants.startsWith('boxers_');
+  const socks = outfit.shoes.startsWith('socks_');
   const hoodieColor = getWardrobeItemById(outfit.top).color;
   const hoodiePocketColor = new THREE.Color(hoodieColor).multiplyScalar(0.8);
   const pantsColor = getWardrobeItemById(outfit.pants).color;
@@ -665,6 +668,7 @@ export default function AyushCharacter({
           <meshStandardMaterial color="#ff4081" roughness={0.3} />
         </mesh>
 
+        {!vest && <>
         {/* Drawstrings */}
         <mesh position={[-0.08, 0.36, 0.42]}>
           <cylinderGeometry args={[0.012, 0.012, 0.24, 8]} />
@@ -675,11 +679,13 @@ export default function AyushCharacter({
           <meshStandardMaterial color="#ffffff" />
         </mesh>
 
+        </>}
+
         {/* Left Arm Pivot */}
         <group ref={leftArmRef} position={[-0.46, 0.42, 0]}>
           <mesh castShadow position={[0, -0.26, 0]} rotation={[0, 0, 0.12]}>
             <capsuleGeometry args={[0.11, 0.42, 16, 16]} />
-            <meshStandardMaterial color={hoodieColor} roughness={0.7} />
+            <meshStandardMaterial color={vest ? skinColor : hoodieColor} roughness={0.7} />
           </mesh>
           <mesh 
             castShadow 
@@ -695,7 +701,7 @@ export default function AyushCharacter({
         <group ref={rightArmRef} position={[0.46, 0.42, 0]}>
           <mesh castShadow position={[0, -0.26, 0]} rotation={[0, 0, -0.12]}>
             <capsuleGeometry args={[0.11, 0.42, 16, 16]} />
-            <meshStandardMaterial color={hoodieColor} roughness={0.7} />
+            <meshStandardMaterial color={vest ? skinColor : hoodieColor} roughness={0.7} />
           </mesh>
           <mesh 
             castShadow 
@@ -709,15 +715,25 @@ export default function AyushCharacter({
       </group>
 
       {/* 3. LEGS & SNEAKERS */}
+      {boxers && [-.2, .2].map(x => (
+        <mesh key={x} position={[x, .698, 0]}>
+          <cylinderGeometry args={[.194, .163, .32, 20]} />
+          <meshStandardMaterial color={pantsColor} roughness={.9} />
+        </mesh>
+      ))}
       <group position={[0, 0, 0]}>
         <mesh castShadow receiveShadow position={[-0.2, 0.48, 0]}>
           <capsuleGeometry args={[0.13, 0.48, 16, 16]} />
-          <meshStandardMaterial color={pantsColor} roughness={0.8} />
+          <meshStandardMaterial color={boxers ? skinColor : pantsColor} roughness={0.8} />
         </mesh>
         <group 
           position={[-0.2, 0.12, 0.06]}
           onPointerDown={(e) => handlePointerDown(e, 'feet')}
         >
+          {socks ? <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <capsuleGeometry args={[.104, .18, 10, 16]} />
+            <meshStandardMaterial color={shoeWhite} />
+          </mesh> : <>
           <mesh castShadow>
             <boxGeometry args={[0.22, 0.16, 0.38]} />
             <meshStandardMaterial color={shoeWhite} roughness={0.4} />
@@ -730,16 +746,21 @@ export default function AyushCharacter({
             <boxGeometry args={[0.24, 0.04, 0.4]} />
             <meshStandardMaterial color="#e0e0e0" roughness={0.6} />
           </mesh>
+          </>}
         </group>
 
         <mesh castShadow receiveShadow position={[0.2, 0.48, 0]}>
           <capsuleGeometry args={[0.13, 0.48, 16, 16]} />
-          <meshStandardMaterial color={pantsColor} roughness={0.8} />
+          <meshStandardMaterial color={boxers ? skinColor : pantsColor} roughness={0.8} />
         </mesh>
         <group 
           position={[0.2, 0.12, 0.06]}
           onPointerDown={(e) => handlePointerDown(e, 'feet')}
         >
+          {socks ? <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <capsuleGeometry args={[.104, .18, 10, 16]} />
+            <meshStandardMaterial color={shoeWhite} />
+          </mesh> : <>
           <mesh castShadow>
             <boxGeometry args={[0.22, 0.16, 0.38]} />
             <meshStandardMaterial color={shoeWhite} roughness={0.4} />
@@ -752,6 +773,7 @@ export default function AyushCharacter({
             <boxGeometry args={[0.24, 0.04, 0.4]} />
             <meshStandardMaterial color="#e0e0e0" roughness={0.6} />
           </mesh>
+          </>}
         </group>
       </group>
     </group>

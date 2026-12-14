@@ -53,6 +53,7 @@ export default function ChatPanel({
   const [lastFailedMessage, setLastFailedMessage] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
   const [speakReplies, setSpeakReplies] = useState(false);
+  const [dictationError, setDictationError] = useState('');
   const [isDictating, setIsDictating] = useState(false);
   const [textingStyle, setTextingStyle] = useState(() => {
     try {
@@ -72,6 +73,7 @@ export default function ChatPanel({
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     dictationRef.current?.abort();
+    clonedVoiceEngine.stopPlayback();
   }, []);
 
   const SUGGESTED_PROMPTS = [
@@ -83,9 +85,10 @@ export default function ChatPanel({
 
   const handleToggleDictation = () => {
     soundManager.playPop();
+    setDictationError('');
     const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
     if (!SpeechRec) {
-      alert('Speech recognition is not supported in this browser.');
+      setDictationError('Voice typing is unavailable in this browser. You can still type a message.');
       return;
     }
 
@@ -103,20 +106,34 @@ export default function ChatPanel({
       recognition.continuous = false;
       recognition.interimResults = true;
 
-      recognition.onstart = () => setIsDictating(true);
+      setIsDictating(true);
       recognition.onresult = (event) => {
+        if (dictationRef.current !== recognition) return;
         const transcript = Array.from(event.results)
           .map((r) => r[0].transcript)
           .join('');
-        setInputText(transcript);
+        setInputText(transcript.slice(0, 300));
       };
-      recognition.onerror = () => setIsDictating(false);
-      recognition.onend = () => setIsDictating(false);
+      recognition.onerror = event => {
+        if (dictationRef.current !== recognition) return;
+        setIsDictating(false);
+        if (event.error === 'aborted') return;
+        setDictationError(event.error === 'not-allowed'
+          ? 'Allow microphone access to dictate a message.'
+          : event.error === 'no-speech' ? 'No speech heard. Try again.'
+          : 'Voice typing is unavailable. Try again or type your message.');
+      };
+      recognition.onend = () => {
+        if (dictationRef.current !== recognition) return;
+        dictationRef.current = null;
+        setIsDictating(false);
+      };
 
       dictationRef.current = recognition;
       recognition.start();
     } catch (err) {
       console.warn('Dictation start failed:', err);
+      setDictationError('Could not start voice typing. Check microphone access.');
       setIsDictating(false);
     }
   };
@@ -163,10 +180,12 @@ export default function ChatPanel({
   // Probe API readiness on mount so status badge transitions from 'checking' to actual live/offline status
   useEffect(() => {
     let isMounted = true;
+    const probe = new AbortController();
+    const timer = setTimeout(() => probe.abort(), 4000);
     fetch('/api/chat', { 
       method: 'GET', 
       headers: { 'x-app-client': 'annoying-ayush' },
-      signal: AbortSignal.timeout(4000) 
+      signal: probe.signal
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -187,6 +206,8 @@ export default function ChatPanel({
       });
     return () => {
       isMounted = false;
+      clearTimeout(timer);
+      probe.abort();
     };
   }, []);
 
@@ -195,7 +216,7 @@ export default function ChatPanel({
 
   const handleAddEmoji = (emoji) => {
     soundManager.playPop();
-    setInputText((prev) => prev + emoji);
+    setInputText(prev => prev.length + emoji.length <= 300 ? prev + emoji : prev);
     inputRef.current?.focus();
   };
 
@@ -232,6 +253,12 @@ export default function ChatPanel({
     const text = textToSend.trim();
     if (!text || isSubmittingRef.current) return;
 
+    setDictationError('');
+    if (dictationRef.current) {
+      dictationRef.current.abort();
+      dictationRef.current = null;
+      setIsDictating(false);
+    }
     isSubmittingRef.current = true;
     soundManager.playPop();
     setErrorMessage('');
@@ -362,9 +389,11 @@ export default function ChatPanel({
             className={`chat-icon-btn ${speakReplies ? 'active-speaker' : ''}`}
             onClick={() => {
               soundManager.playPop();
+              if (speakReplies) clonedVoiceEngine.stopPlayback();
               setSpeakReplies(!speakReplies);
             }}
             title={speakReplies ? "Spoken replies: ON" : "Spoken replies: OFF"}
+            aria-pressed={speakReplies}
             aria-label="Toggle spoken replies"
           >
             {speakReplies ? <Volume2 size={16} /> : <VolumeX size={16} />}
@@ -519,6 +548,7 @@ export default function ChatPanel({
         <span className="chat-style-note">Saved on this device. Used as style guidance for AI replies.</span>
       </details>
 
+      {dictationError && <p className="voice-typing-error" role="alert">{dictationError}</p>}
       {/* Input Composer Bar */}
       <div className="chat-input-bar">
         <input
@@ -528,7 +558,7 @@ export default function ChatPanel({
           value={inputText}
           maxLength={300}
           placeholder={isDictating ? "Listening..." : `Message ${ayushName}...`}
-          onChange={(e) => setInputText(e.target.value)}
+          onChange={(e) => { setInputText(e.target.value); setDictationError(''); }}
           onKeyDown={handleKeyDown}
           disabled={isTyping}
           aria-label="Type a message"
@@ -541,6 +571,7 @@ export default function ChatPanel({
           onClick={handleToggleDictation}
           disabled={isTyping}
           title={isDictating ? "Stop voice dictation" : "Dictate with voice"}
+          aria-pressed={isDictating}
           aria-label="Voice input"
         >
           <Mic size={16} className={isDictating ? 'mic-pulse' : ''} />

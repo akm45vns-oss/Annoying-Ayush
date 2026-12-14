@@ -1,31 +1,18 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, Trophy, Timer, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, Trophy, Timer } from 'lucide-react';
+import useGameClock from './useGameClock';
+import GameResultActions from './GameResultActions';
 import { soundManager } from '../../utils/audioEffects';
 
-export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
+export default function BubblePopGame({ onFinish, onReplay, onClose, gfName = 'Babe' }) {
   const [bubbles, setBubbles] = useState([]);
   const [poppedCount, setPoppedCount] = useState(0);
-  const [timeLeft, setTimeLeft] = useState(20);
-  const [isGameOver, setIsGameOver] = useState(false);
-  const timerRef = useRef(null);
-  const spawnRef = useRef(null);
+  const timeLeft = useGameClock(20);
+  const isGameOver = timeLeft === 0;
 
   useEffect(() => {
-    // Timer
-    timerRef.current = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timerRef.current);
-          clearInterval(spawnRef.current);
-          setIsGameOver(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-
-    // Bubble spawner
-    spawnRef.current = setInterval(() => {
+    if (isGameOver) return;
+    const spawn = setInterval(() => {
       const colors = ['#ff80ab', '#80d8ff', '#ffd180', '#b9f6ca', '#ea80fc'];
       const newBubble = {
         id: Math.random() + Date.now(),
@@ -38,20 +25,13 @@ export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
       setBubbles((prev) => [...prev.slice(-15), newBubble]);
     }, 600);
 
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-      if (spawnRef.current) clearInterval(spawnRef.current);
-    };
-  }, []);
+    return () => clearInterval(spawn);
+  }, [isGameOver]);
 
   const handlePopBubble = (bubbleId) => {
     soundManager.playPop();
     setPoppedCount((c) => c + 1);
     setBubbles((prev) => prev.filter((b) => b.id !== bubbleId));
-  };
-
-  const handleClaim = () => {
-    onFinish(poppedCount * 10);
   };
 
   return (
@@ -111,14 +91,7 @@ export default function BubblePopGame({ onFinish, onClose, gfName = 'Babe' }) {
             <div className="summary-trophy">🫧</div>
             <h3 className="summary-title">{poppedCount} Bubbles Popped!</h3>
             <p className="summary-score">Awesome popping frenzy, {gfName}! 💖</p>
-            <button 
-              type="button" 
-              className="claim-reward-btn"
-              onClick={handleClaim}
-            >
-              <Sparkles size={18} />
-              <span>Great Job! Continue</span>
-            </button>
+            <GameResultActions game="bubble" value={poppedCount} unit="pops" onReplay={onReplay} onFinish={onFinish} />
           </div>
         )}
       </div>

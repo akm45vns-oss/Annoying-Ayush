@@ -9,7 +9,6 @@ import {
   Sparkles, 
   MessageCircleHeart, 
   RotateCcw,
-  Check,
   Mic,
   Globe,
   Sliders,
@@ -30,7 +29,6 @@ export default function RomanticSettingsModal({
   onClose,
   settings,
   onSaveSettings,
-  onResetSettings,
   onReplayTutorial = () => {},
   onClearChat = () => {},
   canInstall = false,
@@ -41,12 +39,11 @@ export default function RomanticSettingsModal({
   const [showCustomModel, setShowCustomModel] = useState(false);
 
   const [formData, setFormData] = useState(settings);
-  const [prevSettings, setPrevSettings] = useState(settings);
-  const [showSavedNotification, setShowSavedNotification] = useState(false);
   const activeBlobUrlRef = useRef(null);
 
   // Ayush Real Voice Pack local state
   const [recordingAction, setRecordingAction] = useState(null);
+  const [waitingForMic, setWaitingForMic] = useState(false);
   const [playingAction, setPlayingAction] = useState(null);
   const [voicePackRecordings, setVoicePackRecordings] = useState(() => {
     const map = {};
@@ -72,6 +69,7 @@ export default function RomanticSettingsModal({
         mediaRecorderRef.current = null;
       }
       setRecordingAction(null);
+      setWaitingForMic(false);
       setRecordError('');
       setPlayingAction(null);
       if (isOpen && activeTab === 'audio') ayushVoicePack.stopPlayback();
@@ -82,6 +80,9 @@ export default function RomanticSettingsModal({
     if (recordingAction || mediaRecorderRef.current) return;
     const request = ++recordingRequest.current.id;
     setRecordError('');
+    ayushVoicePack.stopPlayback();
+    setPlayingAction(null);
+    setWaitingForMic(true);
     setRecordingAction(actionId);
     let stream;
     try {
@@ -90,6 +91,7 @@ export default function RomanticSettingsModal({
         stream.getTracks().forEach(track => track.stop());
         return;
       }
+      setWaitingForMic(false);
       const mr = new MediaRecorder(stream);
       const chunks = [];
       mediaRecorderRef.current = mr;
@@ -98,6 +100,7 @@ export default function RomanticSettingsModal({
         stream.getTracks().forEach(track => track.stop());
         mediaRecorderRef.current = null;
         try {
+          if (!chunks.length) throw new Error('Empty recording');
           await ayushVoicePack.saveActionVoiceBlob(actionId, new Blob(chunks, { type: mr.mimeType || 'audio/webm' }));
           if (request !== recordingRequest.current.id) return;
           setVoicePackRecordings(prev => ({ ...prev, [actionId]: true }));
@@ -114,12 +117,14 @@ export default function RomanticSettingsModal({
       if (request === recordingRequest.current.id) {
         mediaRecorderRef.current = null;
         setRecordingAction(null);
+        setWaitingForMic(false);
         setRecordError('Could not record. Check microphone permission and try again.');
       }
     }
   };
 
   const stopVoiceRecording = () => {
+    setWaitingForMic(false);
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       mediaRecorderRef.current.stop();
     } else {
@@ -130,27 +135,40 @@ export default function RomanticSettingsModal({
 
   const handleAudioUpload = async (actionId, file) => {
     if (!file) return;
+    setRecordError('');
+    if (!file.size || (file.type && !file.type.startsWith('audio/'))) {
+      setRecordError('Choose a non-empty audio clip.');
+      return;
+    }
     try {
       await ayushVoicePack.saveActionVoiceBlob(actionId, file);
       setVoicePackRecordings((prev) => ({ ...prev, [actionId]: true }));
       soundManager.playChime();
     } catch (err) {
       console.warn('Audio upload failed:', err);
+      setRecordError('Could not save this clip. Try a shorter audio file.');
     }
   };
 
   const previewVoiceAction = (actionId) => {
     soundManager.playPop();
+    setRecordError('');
     setPlayingAction(actionId);
     ayushVoicePack.playActionVoice(actionId, {
-      onEnded: () => setPlayingAction(null)
+      onEnded: () => setPlayingAction(prev => prev === actionId ? null : prev)
     }).then((played) => {
-      if (!played) setPlayingAction(null);
+      if (!played) {
+        setPlayingAction(prev => prev === actionId ? null : prev);
+      }
     });
   };
 
   const deleteVoiceAction = (actionId) => {
     soundManager.playPop();
+    if (playingAction === actionId) {
+      ayushVoicePack.stopPlayback();
+      setPlayingAction(null);
+    }
     ayushVoicePack.deleteActionVoice(actionId);
     setVoicePackRecordings((prev) => ({ ...prev, [actionId]: false }));
   };
@@ -165,11 +183,10 @@ export default function RomanticSettingsModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  // Sync internal state if settings prop changes without cascading effect renders
-  if (prevSettings !== settings) {
-    setPrevSettings(settings);
-    setFormData(settings);
-  }
+  // The panel remounts on open. Only discard a model that was never saved.
+  useEffect(() => () => {
+    if (activeBlobUrlRef.current) URL.revokeObjectURL(activeBlobUrlRef.current);
+  }, []);
 
   if (!isOpen) return null;
 
@@ -182,22 +199,21 @@ export default function RomanticSettingsModal({
 
   const handleSave = () => {
     soundManager.playPop();
-    onSaveSettings(formData);
-    setShowSavedNotification(true);
-    setTimeout(() => {
-      setShowSavedNotification(false);
-      onClose();
-    }, 600);
+    activeBlobUrlRef.current = null;
+    onSaveSettings({
+      ...formData,
+      gfName: formData.gfName.trim() || DEFAULT_SETTINGS.gfName,
+      ayushName: formData.ayushName.trim() || DEFAULT_SETTINGS.ayushName,
+      tutorialCompleted: settings.tutorialCompleted
+    });
+    onClose();
   };
 
   const handleReset = () => {
     soundManager.playPop();
+    if (activeBlobUrlRef.current) URL.revokeObjectURL(activeBlobUrlRef.current);
+    activeBlobUrlRef.current = null;
     setFormData(DEFAULT_SETTINGS);
-    onResetSettings();
-    setShowSavedNotification(true);
-    setTimeout(() => {
-      setShowSavedNotification(false);
-    }, 1200);
   };
 
   const daysTogether = calculateDaysTogether(formData.anniversaryDate);
@@ -393,6 +409,7 @@ export default function RomanticSettingsModal({
                       max="1"
                       step="0.05"
                       className="volume-slider"
+                      aria-label="Master volume"
                       value={formData.masterVolume ?? 1.0}
                       onChange={(e) => handleChange('masterVolume', parseFloat(e.target.value))}
                     />
@@ -409,6 +426,7 @@ export default function RomanticSettingsModal({
                       max="1"
                       step="0.05"
                       className="volume-slider"
+                      aria-label="Character voice"
                       value={formData.voiceVolume ?? 1.0}
                       onChange={(e) => handleChange('voiceVolume', parseFloat(e.target.value))}
                     />
@@ -425,6 +443,7 @@ export default function RomanticSettingsModal({
                       max="1"
                       step="0.05"
                       className="volume-slider"
+                      aria-label="Sound effects volume"
                       value={formData.sfxVolume ?? 1.0}
                       onChange={(e) => handleChange('sfxVolume', parseFloat(e.target.value))}
                     />
@@ -588,32 +607,35 @@ export default function RomanticSettingsModal({
                                   className="voice-pack-btn recording"
                                   onClick={stopVoiceRecording}
                                 >
-                                  ⏹️ Stop Recording
+                                  {waitingForMic ? 'Cancel' : 'Stop Recording'}
                                 </button>
                               ) : (
                                 <button
                                   type="button"
                                   className="voice-pack-btn"
+                                  disabled={!!recordingAction}
+                                  aria-label={"Record " + action.label}
                                   onClick={() => startVoiceRecording(action.id)}
                                 >
                                   🎙️ {isRecorded ? 'Re-record' : 'Record Voice'}
                                 </button>
                               )}
 
-                              {!talkingTomController.canRecordVoice() && (
-                  <label className="voice-pack-btn secondary" title="Upload audio file (mp3/wav/m4a)">
+                              <label className="voice-pack-btn secondary" title="Upload audio file (mp3/wav/m4a)">
                                 <span>📁 Upload</span>
                                 <input
                                   type="file"
                                   accept="audio/*"
-                                  style={{ display: 'none' }}
+                                  aria-label={"Upload " + action.label}
+                                  disabled={!!recordingAction}
+                                  className="file-input-overlay"
                                   onChange={(e) => {
                                     const file = e.target.files?.[0];
                                     if (file) handleAudioUpload(action.id, file);
+                                    e.target.value = '';
                                   }}
                                 />
                               </label>
-                  )}
 
                               {isRecorded && (
                                 <>
@@ -621,7 +643,8 @@ export default function RomanticSettingsModal({
                                     type="button"
                                     className="voice-pack-btn secondary"
                                     onClick={() => previewVoiceAction(action.id)}
-                                    disabled={isPlayingThis}
+                                    aria-label={"Test " + action.label}
+                                    disabled={isPlayingThis || !!recordingAction}
                                   >
                                     {isPlayingThis ? '🔊 Playing...' : '▶️ Test'}
                                   </button>
@@ -630,8 +653,10 @@ export default function RomanticSettingsModal({
                                     className="voice-pack-btn danger"
                                     onClick={() => deleteVoiceAction(action.id)}
                                     title="Remove custom recording"
+                                    disabled={!!recordingAction}
+                                    aria-label={"Remove " + action.label}
                                   >
-                                    🗑️
+                                    <Trash2 size={14} aria-hidden="true" /> Remove
                                   </button>
                                 </>
                               )}
@@ -728,7 +753,7 @@ export default function RomanticSettingsModal({
 
                 <div className="privacy-info-card">
                   <p className="privacy-text">
-                    🔒 <strong>100% Client-Side Privacy:</strong> Recorded voice repeats are processed on your device. Browser speech recognition, when used, follows your browser’s privacy settings.
+                    🔒 <strong>Voice privacy:</strong> Recorded voice repeats are processed on your device. Browser speech recognition, when used, follows your browser’s privacy settings.
                   </p>
                 </div>
 
@@ -801,7 +826,8 @@ export default function RomanticSettingsModal({
                           <input
                             type="file"
                             accept=".glb,.gltf"
-                            style={{ display: 'none' }}
+                            aria-label="Preview model"
+                            className="file-input-overlay"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
                               if (file) {
@@ -811,6 +837,7 @@ export default function RomanticSettingsModal({
                                 const url = URL.createObjectURL(file);
                                 activeBlobUrlRef.current = url;
                                 handleChange('customModelUrl', url);
+                                e.target.value = '';
                               }
                             }}
                           />
@@ -832,7 +859,7 @@ export default function RomanticSettingsModal({
                         )}
                       </div>
                       <p className="model-path-note">
-                        Permanent custom model file: place in <code>public/models/ayush.glb</code>.
+                        Save changes to preview this model until you reload the game.
                       </p>
                     </div>
                   </div>
@@ -859,14 +886,7 @@ export default function RomanticSettingsModal({
             className="primary-save-btn"
             onClick={handleSave}
           >
-            {showSavedNotification ? (
-              <>
-                <Check size={16} />
-                <span>Saved!</span>
-              </>
-            ) : (
-              <span>Save Changes 💕</span>
-            )}
+            <span>Save Changes 💕</span>
           </button>
         </div>
       </div>

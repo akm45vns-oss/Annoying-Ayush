@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, Trophy, Sparkles } from 'lucide-react';
+import { X, Trophy } from 'lucide-react';
+import GameResultActions from './GameResultActions';
 import { soundManager } from '../../utils/audioEffects';
 
 const MOVES = [
@@ -11,7 +12,7 @@ const MOVES = [
 
 const getRandomMove = () => MOVES[Math.floor(Math.random() * MOVES.length)].id;
 
-export default function DanceCopyGame({ onFinish, onClose, gfName = 'Babe', ayushName = 'Ayush' }) {
+export default function DanceCopyGame({ onFinish, onReplay, onClose, gfName = 'Babe', ayushName = 'Ayush' }) {
   const [sequence, setSequence] = useState(() => [getRandomMove()]);
   const [playerIndex, setPlayerIndex] = useState(0);
   const [turn, setTurn] = useState('watch'); // 'watch' | 'repeat' | 'gameover'
@@ -51,10 +52,6 @@ export default function DanceCopyGame({ onFinish, onClose, gfName = 'Babe', ayus
       soundManager.playBoing();
       setTurn('gameover');
     }
-  };
-
-  const handleClaim = () => {
-    onFinish(round * 20);
   };
 
   return (
@@ -106,16 +103,9 @@ export default function DanceCopyGame({ onFinish, onClose, gfName = 'Babe', ayus
         ) : (
           <div className="game-summary-card">
             <div className="summary-trophy">🕺</div>
-            <h3 className="summary-title">Awesome Dancing!</h3>
+            <h3 className="summary-title">{round === 1 ? 'Give it another spin!' : 'Awesome Dancing!'}</h3>
             <p className="summary-score">You reached Round {round}, {gfName}! ✨</p>
-            <button 
-              type="button" 
-              className="claim-reward-btn"
-              onClick={handleClaim}
-            >
-              <Sparkles size={18} />
-              <span>Great Job! Continue</span>
-            </button>
+            <GameResultActions game="dance" value={round} unit="round" onReplay={onReplay} onFinish={onFinish} />
           </div>
         )}
       </div>

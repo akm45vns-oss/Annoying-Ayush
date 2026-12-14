@@ -339,7 +339,16 @@ export default function CustomAyushModel({
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
-      {/* Cheeks/Nose hitbox */}
+      {/* The nose sits just ahead of the cheeks so its raycast wins at the center. */}
+      <mesh
+        position={[0, 1.04, 0.36]}
+        onPointerDown={(e) => handlePointerDown(e, 'nose')}
+      >
+        <boxGeometry args={[0.095, 0.09, 0.045]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+
+      {/* Cheeks hitbox */}
       <mesh
         position={[0, 1.04, 0.25]}
         onPointerDown={(e) => handlePointerDown(e, 'cheeks')}
@@ -359,28 +368,28 @@ export default function CustomAyushModel({
 
       {/* Belly Tickle hitbox */}
       <mesh
-        position={[0, 0.25, 0.12]}
+        position={[0, 0.34, 0.27]}
         onPointerDown={(e) => handlePointerDown(e, 'belly')}
       >
-        <sphereGeometry args={[0.18, 10, 10]} />
+        <sphereGeometry args={[0.16, 12, 12]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
       {/* Left Hand hitbox */}
       <mesh
-        position={[-0.32, 0.05, 0.05]}
+        position={[-0.26, 0.20, 0.15]}
         onPointerDown={(e) => handlePointerDown(e, 'hand')}
       >
-        <sphereGeometry args={[0.14, 8, 8]} />
+        <boxGeometry args={[0.18, 0.27, 0.18]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
       {/* Right Hand hitbox */}
       <mesh
-        position={[0.32, 0.05, 0.05]}
+        position={[0.26, 0.20, 0.15]}
         onPointerDown={(e) => handlePointerDown(e, 'hand')}
       >
-        <sphereGeometry args={[0.14, 8, 8]} />
+        <boxGeometry args={[0.18, 0.27, 0.18]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 

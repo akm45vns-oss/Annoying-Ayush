@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { X, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X } from 'lucide-react';
+import GameResultActions from './GameResultActions';
 import { soundManager } from '../../utils/audioEffects';
 
 const CARD_PAIRS = ['heart', 'bear', 'gift', 'cherries', 'notes', 'stars'];
 
-export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) {
+export default function MemoryMatchGame({ onFinish, onReplay, onClose, gfName = 'Babe', ayushName = 'Ayush' }) {
   const [cards] = useState(() => (
     [...CARD_PAIRS, ...CARD_PAIRS]
       .sort(() => Math.random() - 0.5)
@@ -14,6 +15,9 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
   const [matched, setMatched] = useState([]);
   const [moves, setMoves] = useState(0);
   const [isGameOver, setIsGameOver] = useState(false);
+
+  const pending = useRef(null);
+  useEffect(() => () => clearTimeout(pending.current), []);
 
   const handleCardClick = (index) => {
     if (flipped.length === 2 || flipped.includes(index) || matched.includes(index)) return;
@@ -27,27 +31,21 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
       const [firstIdx, secondIdx] = newFlipped;
       if (cards[firstIdx].art === cards[secondIdx].art) {
         soundManager.playChime();
-        setMatched((prev) => {
-          const updated = [...prev, firstIdx, secondIdx];
-          if (updated.length === cards.length) {
-            setTimeout(() => {
-              soundManager.playFanfare();
-              setIsGameOver(true);
-            }, 600);
-          }
-          return updated;
-        });
+        const updated = [...matched, firstIdx, secondIdx];
+        setMatched(updated);
+        if (updated.length === cards.length) {
+          pending.current = setTimeout(() => {
+            soundManager.playFanfare();
+            setIsGameOver(true);
+          }, 600);
+        }
         setFlipped([]);
       } else {
-        setTimeout(() => {
+        pending.current = setTimeout(() => {
           setFlipped([]);
         }, 900);
       }
     }
-  };
-
-  const handleClaim = () => {
-    onFinish(100);
   };
 
   return (
@@ -98,15 +96,8 @@ export default function MemoryMatchGame({ onFinish, onClose, gfName = 'Babe' }) 
           <div className="game-summary-card">
             <div className="summary-trophy">🎉</div>
             <h3 className="summary-title">Matched in {moves} Moves!</h3>
-            <p className="summary-score">Brilliant memory, {gfName}! Ayush is impressed. 💕</p>
-            <button 
-              type="button" 
-              className="claim-reward-btn"
-              onClick={handleClaim}
-            >
-              <Sparkles size={18} />
-              <span>Great Job! Continue</span>
-            </button>
+            <p className="summary-score">Brilliant memory, {gfName}! {ayushName} is impressed. 💕</p>
+            <GameResultActions game="memory" value={moves} unit="moves" lowerWins onReplay={onReplay} onFinish={onFinish} />
           </div>
         )}
       </div>

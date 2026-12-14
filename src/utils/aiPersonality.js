@@ -9,6 +9,16 @@ import { getBanterReply } from './chatBanter.js';
 
 // Categorized fallback dialogue patterns
 const FALLBACK_CATEGORIES = {
+  jokes: [
+    "Why did my phone turn pink? It saw your name light up and blushed. 😳",
+    "Tum aur Wi-Fi mein kya farak hai? Wi-Fi ke bina reh lunga, tumhare bina nahi! 😂",
+    "I tried to send you a hug by post. The envelope won’t let go of me. 🧸"
+  ],
+  compliments: [
+    "Meri Jaan, tumhari smile dekh ke mera poora din ban jaata hai. 💕",
+    "{gfName}, you make even a boring day feel like a date. 🥰",
+    "Sona Babu, tum jis tarah chhoti chhoti baatein yaad rakhti ho, that’s my favourite thing about you. ❤️"
+  ],
   veryHappy: [
     'Areeee meri kida!! Ab toh party banti hai!',
     'Meri hippopotamus!! Itna khush hoon na abhi, kya batau!',
@@ -23,7 +33,7 @@ const FALLBACK_CATEGORIES = {
   ],
   annoying: [
     "Haan, thoda annoying hoon. Par tum bhi mujhe miss karogi!",
-    "Hey! That's 'Ayush, your favorite human nuisance' to you! 😜",
+    "Hey! That's '{ayushName}, your favorite human nuisance' to you! 😜",
     "Complain all you want, {gfName}, you're officially stuck with me forever! 🥰",
     "I'm not annoying, I'm just passionately dedicated to keeping you entertained! 😂✨",
   ],
@@ -93,27 +103,34 @@ export function generateOfflineFallback(userText = '', gfName = 'Babe', ayushNam
   const lower = userText.toLowerCase().trim();
   let pool = FALLBACK_CATEGORIES.general;
 
-  if (['extremely happy', 'so happy', 'super happy', 'really happy', 'best day', 'great news', 'got selected', 'i passed', 'we did it', 'got the job', 'finally done', 'yay'].some((phrase) => lower.includes(phrase))) {
+  if (/\b(joke|jokes|chutkula)\b/.test(lower)) {
+    pool = FALLBACK_CATEGORIES.jokes;
+  } else if (/\b(compliment|compliments|tareef|tarif)\b/.test(lower)) {
+    pool = FALLBACK_CATEGORIES.compliments;
+  } else if (['extremely happy', 'so happy', 'super happy', 'really happy', 'best day', 'great news', 'got selected', 'i passed', 'we did it', 'got the job', 'finally done', 'yay'].some((phrase) => lower.includes(phrase))) {
     pool = FALLBACK_CATEGORIES.veryHappy;
-  } else if (lower.includes('miss') || lower.includes('where are you') || lower.includes('wish you were here')) {
+  } else if (lower.includes('miss') || lower.includes('where are you') || lower.includes('wish you were here') || lower.includes('lonely')) {
     pool = FALLBACK_CATEGORIES.missYou;
-  } else if (lower.includes('annoy') || lower.includes('stop') || lower.includes('dork') || lower.includes('shut up')) {
+  } else if (lower.includes('annoy') || lower.includes('stop') || lower.includes('dork') || lower.includes('shut up') || lower.includes('irritating')) {
     pool = FALLBACK_CATEGORIES.annoying;
-  } else if (lower.includes('love') || lower.includes('adore') || lower.includes('cute') || lower.includes('sweet')) {
+  } else if (lower.includes('love') || lower.includes('adore') || lower.includes('cute') || lower.includes('sweet') || /\b(romantic|marry|date)\b/.test(lower)) {
     pool = FALLBACK_CATEGORIES.loveYou;
   } else if (lower.includes('what are you doing') || lower.includes('wyd') || lower.includes('what r u doing') || lower.includes('doing')) {
     pool = FALLBACK_CATEGORIES.whatDoing;
-  } else if (lower.includes('sad') || lower.includes('stress') || lower.includes('tired') || lower.includes('cry') || lower.includes('bad day') || lower.includes('hurt') || lower.includes('exhausted')) {
+  } else if (lower.includes('sad') || lower.includes('stress') || lower.includes('tired') || lower.includes('cry') || lower.includes('bad day') || lower.includes('hurt') || lower.includes('exhausted') || /\b(hungry|sleepy|headache)\b/.test(lower)) {
     pool = FALLBACK_CATEGORIES.sadOrStressed;
-  } else if (lower.includes('hi') || lower.includes('hello') || lower.includes('hey') || lower.includes('good morning') || lower.includes('good night') || lower.includes('yo')) {
+  } else if (/\b(hi|hii+|hello|hey|yo|morning|night)\b/.test(lower)) {
     pool = FALLBACK_CATEGORIES.greetings;
   } else if (lower.includes('kiss') || lower.includes('hug') || lower.includes('cuddle') || lower.includes('snuggle')) {
     pool = FALLBACK_CATEGORIES.kissesAndHugs;
   }
 
-  const raw = pool[Math.floor(Math.random() * pool.length)];
-  const reply = formatDialogue(raw, gfName, ayushName);
-  const reaction = detectCharacterReaction(reply);
+  const choices = pool.map(line => formatDialogue(line, gfName, ayushName))
+    .filter(line => line !== lastReply);
+  const reply = choices[Math.floor(Math.random() * choices.length)];
+  const reaction = pool === FALLBACK_CATEGORIES.jokes ? 'laugh'
+    : pool === FALLBACK_CATEGORIES.compliments ? 'blush'
+    : detectCharacterReaction(reply);
 
   return {
     reply,

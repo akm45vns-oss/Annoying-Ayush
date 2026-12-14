@@ -1,26 +1,28 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Sparkles } from 'lucide-react';
+import { X } from 'lucide-react';
+import GameResultActions from './GameResultActions';
 import { soundManager } from '../../utils/audioEffects';
 
-export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' }) {
+export default function ReactionTestGame({ onFinish, onReplay, onClose, gfName = 'Babe' }) {
   const [state, setState] = useState('waiting'); // 'waiting' | 'ready' | 'tapped' | 'early'
   const [reactionTime, setReactionTime] = useState(null);
   const startTimeRef = useRef(0);
   const timeoutRef = useRef(null);
 
   useEffect(() => {
+    if (state !== 'waiting') return;
     // Schedule random trigger between 1.5s and 4.0s
     const delay = 1500 + Math.random() * 2500;
     timeoutRef.current = setTimeout(() => {
       soundManager.playChime();
-      startTimeRef.current = Date.now();
+      startTimeRef.current = Math.round(performance.now());
       setState('ready');
     }, delay);
 
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, []);
+  }, [state]);
 
   const handleClickArena = () => {
     if (state === 'waiting') {
@@ -29,7 +31,7 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
       soundManager.playBoing();
       setState('early');
     } else if (state === 'ready') {
-      const diff = Date.now() - startTimeRef.current;
+      const diff = Math.round(performance.now()) - startTimeRef.current;
       soundManager.playChime();
       setReactionTime(diff);
       setState('tapped');
@@ -39,18 +41,9 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
   const handleRetry = () => {
     setState('waiting');
     setReactionTime(null);
-    const delay = 1500 + Math.random() * 2500;
-    timeoutRef.current = setTimeout(() => {
-      soundManager.playChime();
-      startTimeRef.current = Date.now();
-      setState('ready');
-    }, delay);
   };
 
-  const handleClaim = () => {
-    onFinish(100);
-  };
-
+  const canTap = state === 'waiting' || state === 'ready';
   return (
     <div className="activity-modal-backdrop" onClick={onClose}>
       <div 
@@ -74,6 +67,14 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
 
         <div 
           className={`reaction-arena ${state}`}
+          role={canTap ? 'button' : undefined}
+          tabIndex={canTap ? 0 : undefined}
+          onKeyDown={event => {
+            if (canTap && !event.repeat && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault();
+              handleClickArena();
+            }
+          }}
           onClick={handleClickArena}
         >
           {state === 'waiting' && (
@@ -113,14 +114,7 @@ export default function ReactionTestGame({ onFinish, onClose, gfName = 'Babe' })
               <p className="summary-score">
                 {reactionTime < 280 ? 'Lightning reflexes! ⚡' : 'Great timing! 💕'}
               </p>
-              <button 
-                type="button" 
-                className="claim-reward-btn"
-                onClick={handleClaim}
-              >
-                <Sparkles size={18} />
-                <span>Great Job! Continue</span>
-              </button>
+              <GameResultActions game="reaction" value={reactionTime} unit="ms" lowerWins onReplay={onReplay} onFinish={onFinish} />
             </div>
           )}
         </div>

@@ -33,9 +33,8 @@ import {
   saveRomanticSettings,
   loadUnlocks,
   saveUnlocks,
-  resetAllSettingsAndUnlocks,
+  DEFAULT_UNLOCKS,
   calculateDaysTogether,
-  DEFAULT_SETTINGS
 } from './utils/romanticSettings';
 import {
   loadProgression
@@ -626,9 +625,17 @@ export default function App() {
     }
     interruptVoiceIfPlaying();
     soundManager.playPop();
+    const lines = {
+      sleeping: 'Bas five minutes aur, Meri Jaan… 😴',
+      celebrating: 'Yayyy! Meri kida, we did it! 🎉',
+      thinking: 'Soch raha hoon… chai date ya ice cream? 🤔',
+      surprised: 'Arey, {gfName}! Tumne toh surprise kar diya! 😮',
+      annoyed: 'Hmph. Ab ek hug toh banta hai, Sona Babu! 🙈'
+    };
+    showSpeech(formatDialogue(lines[emoteId], settings.gfName, settings.ayushName), 3200);
     setCurrentAction(emoteId);
     scheduleReturnToIdle(3200);
-  }, [interruptVoiceIfPlaying, scheduleReturnToIdle, triggerAction]);
+  }, [interruptVoiceIfPlaying, scheduleReturnToIdle, triggerAction, settings.gfName, settings.ayushName, showSpeech]);
 
   // Bubble click cycles to next line without spamming
   const handleBubbleClick = useCallback(() => {
@@ -654,22 +661,32 @@ export default function App() {
   // Settings Save & Reset Handlers
   const handleSaveSettings = useCallback((newSettings) => {
     setSettings(newSettings);
+    if (!newSettings.romanticMessagesEnabled) dismissSpeech();
     saveRomanticSettings(newSettings);
     soundManager.setMuted(!newSettings.soundEnabled);
+  }, [dismissSpeech]);
+
+  const handleResetUnlocks = useCallback(() => {
+    comboBufferRef.current = [];
+    setUnlocks(DEFAULT_UNLOCKS);
+    saveUnlocks(DEFAULT_UNLOCKS);
   }, []);
 
-  const handleResetSettings = useCallback(() => {
-    resetAllSettingsAndUnlocks();
-    setSettings(DEFAULT_SETTINGS);
-    setUnlocks({
-      secretHeartUnlocked: false,
-      comboUnlocked: false,
-      heartTapCount: 0,
-      totalKisses: 0,
-      totalHugs: 0
-    });
-    soundManager.setMuted(!DEFAULT_SETTINGS.soundEnabled);
-  }, []);
+  const enableGameSound = () => {
+    const masterVolume = settings.masterVolume || 0.5;
+    const sfxVolume = settings.sfxVolume || 0.5;
+    soundManager.setMasterVolume(masterVolume);
+    soundManager.setSfxVolume(sfxVolume);
+    handleSaveSettings({ ...settings, soundEnabled: true, masterVolume, sfxVolume });
+    soundManager.init();
+  };
+
+  useEffect(() => {
+    const url = settings.customModelUrl;
+    return () => {
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
+    };
+  }, [settings.customModelUrl]);
 
   // Secret Heart 5-tap Unlock Handler
   const handleUnlockSecretHeart = useCallback(() => {
@@ -752,13 +769,16 @@ export default function App() {
   const room = progression.room;
 
   useEffect(() => {
-    if (modalOpen) return;
+    if (isSettingsOpen || isSecretLetterOpen || activeNav === 'activities') return;
     function closePanel(event) {
-      if (event.key === 'Escape') handleSelectNav('home');
+      if (event.key !== 'Escape') return;
+      if (isInstallModalOpen) setIsInstallModalOpen(false);
+      else if (isOnboardingOpen) setIsOnboardingOpen(false);
+      else handleSelectNav('home');
     }
     window.addEventListener('keydown', closePanel);
     return () => window.removeEventListener('keydown', closePanel);
-  }, [modalOpen, handleSelectNav]);
+  }, [activeNav, isSettingsOpen, isSecretLetterOpen, isInstallModalOpen, isOnboardingOpen, handleSelectNav]);
 
   return (
     <div className={`game-app-wrapper ${settings.reducedMotion ? 'reduced-motion' : ''}`}>
@@ -862,6 +882,8 @@ export default function App() {
       {/* Activities / Mini-Games Hub Sheet */}
       <ActivityHub
         isOpen={activeNav === 'activities'}
+        soundEnabled={!isMuted && settings.masterVolume > 0 && settings.sfxVolume > 0}
+        onEnableSound={enableGameSound}
         onClose={() => setActiveNav('home')}
         gfName={settings.gfName}
         ayushName={settings.ayushName}
@@ -893,11 +915,11 @@ export default function App() {
 
       {/* Romantic Settings Modal */}
       <RomanticSettingsModal
+        key={isSettingsOpen ? "settings-open" : "settings-closed"}
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
         settings={settings}
         onSaveSettings={handleSaveSettings}
-        onResetSettings={handleResetSettings}
         onReplayTutorial={() => setIsOnboardingOpen(true)}
         onClearChat={handleClearChatHistory}
         canInstall={true}
@@ -922,7 +944,7 @@ export default function App() {
         ayushName={settings.ayushName}
         anniversaryDate={settings.anniversaryDate}
         unlockReason={unlockReason}
-        onResetUnlocks={handleResetSettings}
+        onResetUnlocks={handleResetUnlocks}
       />
     </div>
   );

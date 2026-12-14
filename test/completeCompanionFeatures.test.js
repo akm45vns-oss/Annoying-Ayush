@@ -52,10 +52,10 @@ describe('Complete Companion Features & 8 Mini-Games Verification', () => {
   });
 
   it('verifies wardrobe categories and data completeness', () => {
-    assert.equal(WARDROBE_CATEGORIES.length, 4);
+    assert.equal(WARDROBE_CATEGORIES.length, 6);
     assert.deepEqual(
       WARDROBE_CATEGORIES.map((c) => c.id),
-      ['shirt', 'tshirt', 'pants', 'shoes']
+      ['outfits', 'shirt', 'tshirt', 'pants', 'shoes', 'innerwear']
     );
 
     for (const category of WARDROBE_CATEGORIES) {

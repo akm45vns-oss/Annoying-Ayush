@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Play } from 'lucide-react';
 import { soundManager } from '../utils/audioEffects';
 import TapChallengeGame from './activities/TapChallengeGame';
@@ -11,23 +11,39 @@ import GuessTheSoundGame from './activities/GuessTheSoundGame';
 import QuickQuizGame from './activities/QuickQuizGame';
 
 const ACTIVITIES_LIST = [
-  { id: 'tap_challenge', title: 'Tap Challenge', art: 'target' },
-  { id: 'memory_match', title: 'Memory Match', art: 'cards' },
-  { id: 'reaction_test', title: 'Reaction Speed', art: 'bolt' },
-  { id: 'dance_copy', title: 'Dance Copy', art: 'shoes' },
-  { id: 'bubble_pop', title: 'Bubble Pop', art: 'bubbles' },
-  { id: 'rps', title: 'Rock Paper Scissors', art: 'scissors' },
-  { id: 'guess_sound', title: 'Guess the Sound', art: 'speaker' },
-  { id: 'quick_quiz', title: 'Quick Quiz', art: 'question' }
+  { id: 'tap_challenge', Game: TapChallengeGame, title: 'Tap Challenge', art: 'target' },
+  { id: 'memory_match', Game: MemoryMatchGame, title: 'Memory Match', art: 'cards' },
+  { id: 'reaction_test', Game: ReactionTestGame, title: 'Reaction Speed', art: 'bolt' },
+  { id: 'dance_copy', Game: DanceCopyGame, title: 'Dance Copy', art: 'shoes' },
+  { id: 'bubble_pop', Game: BubblePopGame, title: 'Bubble Pop', art: 'bubbles' },
+  { id: 'rps', Game: RockPaperScissorsGame, title: 'Rock Paper Scissors', art: 'scissors' },
+  { id: 'guess_sound', Game: GuessTheSoundGame, title: 'Guess the Sound', art: 'speaker' },
+  { id: 'quick_quiz', Game: QuickQuizGame, title: 'Quick Quiz', art: 'question' }
 ];
 
 export default function ActivityHub({
   isOpen,
   onClose,
+  soundEnabled,
+  onEnableSound,
   gfName = 'Babe',
   ayushName = 'Ayush'
 }) {
   const [activeGameId, setActiveGameId] = useState(null);
+
+  const [attempt, setAttempt] = useState(0);
+  const Game = ACTIVITIES_LIST.find(activity => activity.id === activeGameId)?.Game;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const goBack = event => {
+      if (event.key !== 'Escape') return;
+      if (activeGameId) setActiveGameId(null);
+      else onClose();
+    };
+    window.addEventListener('keydown', goBack);
+    return () => window.removeEventListener('keydown', goBack);
+  }, [isOpen, activeGameId, onClose]);
 
   if (!isOpen) return null;
 
@@ -82,64 +98,16 @@ export default function ActivityHub({
         </div>
       )}
 
-      {/* ACTIVE MODAL MINI-GAME */}
-      {activeGameId === 'tap_challenge' && (
-        <TapChallengeGame
-          onFinish={handleFinishGame}
-          onClose={() => setActiveGameId(null)}
-          gfName={gfName}
-        />
-      )}
-      {activeGameId === 'memory_match' && (
-        <MemoryMatchGame
-          onFinish={handleFinishGame}
-          onClose={() => setActiveGameId(null)}
-          gfName={gfName}
-        />
-      )}
-      {activeGameId === 'reaction_test' && (
-        <ReactionTestGame
-          onFinish={handleFinishGame}
-          onClose={() => setActiveGameId(null)}
-          gfName={gfName}
-        />
-      )}
-      {activeGameId === 'bubble_pop' && (
-        <BubblePopGame
-          onFinish={handleFinishGame}
-          onClose={() => setActiveGameId(null)}
-          gfName={gfName}
-        />
-      )}
-      {activeGameId === 'rps' && (
-        <RockPaperScissorsGame
+      {Game && (
+        <Game
+          key={attempt}
+          onReplay={() => setAttempt(n => n + 1)}
           onFinish={handleFinishGame}
           onClose={() => setActiveGameId(null)}
           gfName={gfName}
           ayushName={ayushName}
-        />
-      )}
-      {activeGameId === 'dance_copy' && (
-        <DanceCopyGame
-          onFinish={handleFinishGame}
-          onClose={() => setActiveGameId(null)}
-          gfName={gfName}
-          ayushName={ayushName}
-        />
-      )}
-      {activeGameId === 'guess_sound' && (
-        <GuessTheSoundGame
-          onFinish={handleFinishGame}
-          onClose={() => setActiveGameId(null)}
-          gfName={gfName}
-        />
-      )}
-      {activeGameId === 'quick_quiz' && (
-        <QuickQuizGame
-          onFinish={handleFinishGame}
-          onClose={() => setActiveGameId(null)}
-          gfName={gfName}
-          ayushName={ayushName}
+          soundEnabled={soundEnabled}
+          onEnableSound={onEnableSound}
         />
       )}
     </>

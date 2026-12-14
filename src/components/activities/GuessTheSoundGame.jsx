@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { X, Volume2, Trophy, Sparkles } from 'lucide-react';
+import { X, Volume2, Trophy } from 'lucide-react';
+import GameResultActions from './GameResultActions';
 import { soundManager } from '../../utils/audioEffects';
 
 const SOUND_LIBRARY = [
@@ -20,11 +21,14 @@ const getRandomRoundData = () => {
   return { target, options: roundOptions };
 };
 
-export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }) {
+export default function GuessTheSoundGame({ onFinish, onReplay, soundEnabled, onEnableSound, onClose, gfName = 'Babe' }) {
   const [round, setRound] = useState(1);
   const [score, setScore] = useState(0);
   const [roundData, setRoundData] = useState(getRandomRoundData);
   const [selectedOption, setSelectedOption] = useState(null);
+  const advanceTimer = useRef(null);
+  useEffect(() => () => clearTimeout(advanceTimer.current), []);
+
   const [isAnswered, setIsAnswered] = useState(false);
   const [isGameOver, setIsGameOver] = useState(false);
   const autoPlayTimeoutRef = useRef(null);
@@ -42,13 +46,14 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
   }, []);
 
   useEffect(() => {
+    if (!soundEnabled || isGameOver || isAnswered) return;
     autoPlayTimeoutRef.current = setTimeout(() => {
       currentSound.play();
     }, 400);
     return () => {
       if (autoPlayTimeoutRef.current) clearTimeout(autoPlayTimeoutRef.current);
     };
-  }, [roundData, currentSound]);
+  }, [roundData, currentSound, soundEnabled, isGameOver, isAnswered]);
 
   const handleReplay = () => {
     if (currentSound) {
@@ -69,7 +74,7 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
     }
 
     // Advance to next round or end game
-    setTimeout(() => {
+    advanceTimer.current = setTimeout(() => {
       if (round >= totalRounds) {
         setIsGameOver(true);
       } else {
@@ -77,10 +82,6 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
         startNextRound();
       }
     }, 1200);
-  };
-
-  const handleClaim = () => {
-    onFinish(score);
   };
 
   return (
@@ -111,7 +112,14 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
           </button>
         </div>
 
-        {!isGameOver ? (
+        {!soundEnabled ? (
+          <div className="game-summary-card">
+            <Volume2 size={36} />
+            <h3 className="summary-title">Sound is off</h3>
+            <p className="summary-score">This game needs sound effects. Turn them on in the game settings to hear each clue.</p>
+            <button type="button" className="claim-reward-btn" onClick={onEnableSound}>Turn on sound &amp; play</button>
+          </div>
+        ) : !isGameOver ? (
           <div className="sound-game-body">
             <p className="arena-instruction">Listen carefully and identify the sound!</p>
 
@@ -157,14 +165,7 @@ export default function GuessTheSoundGame({ onFinish, onClose, gfName = 'Babe' }
             <div className="summary-trophy">🎵</div>
             <h3 className="summary-title">Game Finished, {gfName}!</h3>
             <p className="summary-score">Final Score: <strong>{score}</strong> / 100 pts</p>
-            <button 
-              type="button" 
-              className="claim-reward-btn"
-              onClick={handleClaim}
-            >
-              <Sparkles size={18} />
-              <span>Great Job! Continue</span>
-            </button>
+            <GameResultActions game="sound" value={score} unit="pts" onReplay={onReplay} onFinish={onFinish} />
           </div>
         )}
       </div>
